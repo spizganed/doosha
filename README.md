@@ -1,6 +1,6 @@
 # Doosha
 
-Doosha is a small English text-to-speech model with one voice. It runs on a phone CPU at 7.5 to 9.8 times real time and speaks the first words after about 0.6 s. The name comes from the Polish word "dusza": soul, breath. **Try it in your browser: https://spizganed.github.io/doosha/**
+Doosha is a small English text-to-speech model with one voice. It runs on a phone CPU at 7.5 to 9.8 times real time and speaks the first words after about 0.6 s. The name is the Polish word *dusza* ("soul"; its little cousin *duszek* is a small ghost), spelled the way English reads it: doo-sha. The mascot is a ghost with a flame for a head. **Try it in your browser: https://spizganed.github.io/doosha/**
 
 **The voice:** a young adult woman, about 20 years old. Soft and slightly husky, warm, kind and caring, elegant and a little mature, with slow and clear diction. It was designed with the Qwen3-TTS VoiceDesign model from a written description (`prompts.txt`, line 5); it is not a recording or an imitation of a real person.
 
