@@ -15,6 +15,7 @@ Doosha makes speech in one voice. A text goes through a small student model (cod
 | Export | `train/hift/export.py` | One ONNX graph: student frames, noise head, vocoder, optional matched EQ as an FIR filter. |
 | Phone bench | `bench/bench.py`, `bench/measure.py` | Speed, CPU cores and RAM on the phone. |
 | Measures | `train/ears.py`, `train/silence.py`, `train/patterns.py`, `train/quality.py`, `train/edgegap.py` | Listening measures against the teacher. |
+| Web site | `site/`, `scripts/build_site.sh`, `scripts/deploy_site.sh` | A page that runs the model in the browser (ONNX Runtime Web, the dizione front end in Pyodide, one thread), with audio samples. Published from the gh-pages branch, which also holds the model file. |
 | Compare page | `compare/server.py` | Blind A/B rounds for the user (`compare/make_round.py`). |
 
 ## Flows

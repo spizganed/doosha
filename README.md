@@ -1,6 +1,6 @@
 # Doosha
 
-Doosha is a small English text-to-speech model with one voice. It runs on a phone CPU at 7.5 to 9.8 times real time and speaks the first words after about 0.6 s. The name is Polish "dusza": soul, breath.
+Doosha is a small English text-to-speech model with one voice. It runs on a phone CPU at 7.5 to 9.8 times real time and speaks the first words after about 0.6 s. The name comes from the Polish word "dusza": soul, breath. **Try it in your browser: https://spizganed.github.io/doosha/**
 
 **The voice:** a young adult woman, about 20 years old. Soft and slightly husky, warm, kind and caring, elegant and a little mature, with slow and clear diction. It was designed with the Qwen3-TTS VoiceDesign model from a written description (`prompts.txt`, line 5); it is not a recording or an imitation of a real person.
 
@@ -23,7 +23,7 @@ A large teacher (Qwen3-TTS) read 36,236 sentences in that voice. A small student
 
 ## Install and use
 
-`pip install -e ".[own,prepare]"` in a Python 3.10+ environment with PyTorch. The phonemizer data: `python scripts/fetch_phonemizer.py`, then `export DIZIONE_DATA=$PWD/bench/phonemizer DOOSHA_FRONTEND=own`. Tests: `python -m pytest tests`.
+`pip install -e ".[own,prepare]"` in a Python 3.10+ environment with PyTorch. The phonemizer data: `python scripts/fetch_phonemizer.py`, then `export DIZIONE_DATA=$PWD/bench/phonemizer DOOSHA_FRONTEND=own`. Tests: `python -m pytest tests` (leave `DOOSHA_FRONTEND` unset: a test of the default front end fails when it is `own`; `test_onnx_runs_at_other_lengths` fails with PyTorch 2.15 and ONNX Runtime 1.32 and is not understood yet; `tests/test_alignment.py` needs a working torchaudio).
 
 To run an exported model (the files are not published yet; `python -m hift.export` makes one from a checkpoint): `python bench/bench.py MODEL_FOLDER --threads 4` (a folder in `bench/models/` with `onnx/model.onnx`). The compare page (`python compare/server.py`, port 48790) plays any model, runs long texts and blind A/B rounds.
 
@@ -38,7 +38,7 @@ To run an exported model (the files are not published yet; `python -m hift.expor
 - `prompts.txt`, `design.py`, `clone.py`, `data/` (the sentences, see `data/README.md`): the voice and the teacher speech.
 - `src/doosha/`: the student (model, data, training, inference, ONNX export). `tests/`, `scripts/`.
 - `train/`: data and training scripts (`data-v3.sh`, `run-*.sh`, `config-*.json`), `hift/` (the vocoder, the joint fine-tune, the export), the measures, `AUDIT.md` (what we tried and learned).
-- `bench/`: speed tests. `compare/`: the compare page. `docs/`: architecture, recipe, training, model card draft.
+- `site/`: the web site (a demo that runs the model in the browser; `scripts/build_site.sh`, `scripts/deploy_site.sh`). `bench/`: speed tests. `compare/`: the compare page. `docs/`: architecture, recipe, training, model card draft.
 
 ## Plan
 

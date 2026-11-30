@@ -14,6 +14,9 @@ Code that began as a copy (changed in Doosha)
   renamed (`tiny_voca` to `doosha`), and the files were changed afterwards (for example the waveform head is a hook in
   `src/doosha/export.py`). The git history of the original copy is not part of this repository. The web demo, the
   JavaScript package and the model and dataset cards of tiny-voca are not part of Doosha.
+- The web demo of tiny-voca, by Muhammed Nazeem, Apache License 2.0. `site/worker.js` and `site/player.js` are adapted from
+  its worker and its live player (the same loading and sentence-by-sentence design; the files, names and texts are changed).
+  The page loads Pyodide (MPL 2.0) and ONNX Runtime Web (MIT) from a CDN.
 - HiFTNet, by Aaron (Yinghao) Li, MIT License (`train/hift/LICENSE`). `train/hift/` (generator, discriminators, losses,
   utilities) began as a copy of the HiFTNet code, with the hn-nsf source module it contains. Changes: a convolution
   STFT for ONNX, the pitch taken from the features, the aperiodicity input, and the training and joint fine-tune code.
