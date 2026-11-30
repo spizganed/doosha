@@ -1,0 +1,41 @@
+Doosha
+Copyright 2026 the Doosha contributors
+
+Doosha is licensed under the Apache License 2.0 (see LICENSE), except where a file or folder says otherwise below.
+
+This is not a fork. Part of the code began as a copy of other projects. It was changed afterwards. This file credits
+every project and data source that Doosha uses or has copied from.
+
+Code that began as a copy (changed in Doosha)
+
+- tiny-voca, by Muhammed Nazeem, Apache License 2.0 (https://huggingface.co/n4ze3m/tiny-voca).
+  `src/doosha/` (the model, data, training, inference and ONNX export code), `tests/`, `scripts/`, `docs/model.md` and
+  `docs/annotations.md` began as copies of the tiny-voca Python package, tests, scripts and documents. The package is
+  renamed (`tiny_voca` to `doosha`), and the files were changed afterwards (for example the waveform head is a hook in
+  `src/doosha/export.py`). The git history of the original copy is not part of this repository. The web demo, the
+  JavaScript package and the model and dataset cards of tiny-voca are not part of Doosha.
+- HiFTNet, by Aaron (Yinghao) Li, MIT License (`train/hift/LICENSE`). `train/hift/` (generator, discriminators, losses,
+  utilities) began as a copy of the HiFTNet code, with the hn-nsf source module it contains. Changes: a convolution
+  STFT for ONNX, the pitch taken from the features, the aperiodicity input, and the training and joint fine-tune code.
+- pytorch-stft, by Prem Seetharaman, BSD 3-Clause License (the header is kept in `train/hift/stft.py`).
+
+Projects used as dependencies or tools (not copied)
+
+- dizione, by Muhammed Nazeem, Apache License 2.0: the text to phoneme front end. Its data (CMUdict and a homograph
+  list, with their own licenses) is downloaded by `scripts/fetch_phonemizer.py` and is not in this repository.
+- Qwen3-TTS 1.7B Base and VoiceDesign (Qwen team, Alibaba Cloud), Apache License 2.0: the teacher that made the speech.
+  The voice is designed with VoiceDesign. It is not a recording or an imitation of a real person.
+- WavLM (Microsoft, MIT License), through the Hugging Face transformers library: the feature loss of the vocoder.
+- wav2vec2-lv-60-espeak-cv-ft (Meta AI, Apache License 2.0): the phoneme aligner of the data preparation.
+- Whisper (OpenAI, MIT License): the word error rate filter of the teacher clips.
+- BigVGAN (NVIDIA, MIT License): used in tests to rebuild the teacher from its mel (copy-synthesis, `train/copysyn.py`,
+  `train/cfm.py`). Its weights are not shipped.
+- NISQA (Gabriel Mittag, MIT License) and other speech quality measures (`train/quality.py`): scoring only.
+- PyTorch, ONNX Runtime, librosa, soundfile and NumPy.
+
+Text data
+
+- `data/` holds the sentences of the training clips. Sentences marked `cc0-1.0` come from the Mozilla Common Voice
+  sentence collector (CC0 1.0, https://github.com/common-voice/common-voice). 2,600 sentences (origin `tiny_voca_templates`, license `cc-by-4.0` in `data/lines.jsonl`) are from the tiny-voca dataset of Muhammed Nazeem, CC BY 4.0 (https://huggingface.co/datasets/n4ze3m/tiny-voca): credit "tiny-voca dataset,
+  Muhammed Nazeem". The assistant-style lines (5,998) were written for this project with an AI assistant (Claude). `data/README.md` is the data sheet.
+- The audio of the training clips is made by Qwen3-TTS and is not part of this repository.

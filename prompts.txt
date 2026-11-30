@@ -1,0 +1,9 @@
+# One voice description for each line. design.py makes SEEDS candidates for each line.
+Female, about 18 years old, bright and clear soprano, energetic and cheerful anime heroine, slightly breathy, quick lively pacing.
+Female, about 17 years old, soft gentle voice, sweet and warm, calm pacing, a light smile in every word, clean studio recording.
+Female, about 19 years old, cool and confident mid-range voice, a little teasing, smooth and polished, relaxed pacing.
+Female, about 16 years old, high-pitched cute voice, playful and bubbly, strong pitch changes, very expressive.
+Female, about 20 years old, elegant and mature voice, soft and slightly husky, kind and caring, slow clear diction.
+Female, about 18 years old, shy and quiet voice, airy and delicate, a little hesitant, very clear consonants.
+Female, about 18 years old, tsundere character, sharp and bright tone, quick pacing, a hint of embarrassment.
+Female, about 19 years old, warm friendly voice, natural and clear, upbeat, like a friendly assistant in an anime, studio quality.

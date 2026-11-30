@@ -1,0 +1,326 @@
+{
+ "round": "r20",
+ "intro": "Blind round, 20 tests in a random order. Some pairs can be the same file: then answer Same. The names stay hidden; the first answer of each test counts. Use Teacher as the reference.",
+ "tests": [
+  {
+   "id": "r20-pair-52",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "The intention of the sacrifice may be to make the herbage grow abundantly.",
+   "a": {
+    "name": "Small default",
+    "file": "eval-52-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-52-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-43",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Neither knew that she was more tolerant because she loved him less.",
+   "a": {
+    "name": "Small default",
+    "file": "eval-43-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-43-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-38",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Let him attempt to do it on orange juice, and what ensues?",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-38-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-38-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-55",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Kenji Okafor scored sixty six percent, which is thirty points higher than last time.",
+   "a": {
+    "name": "Small default",
+    "file": "eval-55-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-55-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-1",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "You might find other spells during your adventures.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-1-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-1-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-12",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "How can we train lay individuals to facilitate the translation process?",
+   "a": {
+    "name": "Small default",
+    "file": "eval-12-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-12-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-19",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Honestly, Sofia, I never expected six hundred and four people to show up!",
+   "a": {
+    "name": "Small default",
+    "file": "eval-19-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-19-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-15",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Our users are anonymous unless they wish to share additional data.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-15-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-15-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-39",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "If you get the products for free, you have become the product!",
+   "a": {
+    "name": "Small default",
+    "file": "eval-39-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-39-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-24",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "The title also refers to a camp fictional science fiction series named Wormhole X-Treme!",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-24-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-24-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-35",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "But whenever there is danger my heart begins to beat fast.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-35-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-35-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-56",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Upon consolidation, a fixed interest rate is set based on the then-current interest rate.",
+   "a": {
+    "name": "Small default",
+    "file": "eval-56-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-56-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-11",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "The processions at his festival were intended to promote this object.",
+   "a": {
+    "name": "Small default",
+    "file": "eval-11-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-11-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-54",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "It costs four hundred and thirty dollars and fifteen cents, including tax.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-54-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-54-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-25",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "Then is she kind and cruel, stately and unassuming, various, beautifully wilful.",
+   "a": {
+    "name": "Small default",
+    "file": "eval-25-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-25-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-pair-46",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "I dare not stay, lest that notion should possess his wicked head!",
+   "a": {
+    "name": "Small default",
+    "file": "eval-46-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-46-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-catch-57",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "The show notably contained voice-over work and appearances by the late Patrick Allen.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-57-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-57-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-catch-48",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "It was the first time a Progress spacecraft had failed to reach orbit.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-48-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-48-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-catch-23",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "The Vegetarian Society have used a variant of this, Who ate all the peas?",
+   "a": {
+    "name": "Small default",
+    "file": "eval-23-smallw-141600.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Small default",
+    "file": "eval-23-smallw-141600.wav",
+    "stage": "file"
+   }
+  },
+  {
+   "id": "r20-catch-50",
+   "title": "",
+   "listen": "which one is closer to the teacher: warmth, clean breaths and pauses, no fizz in the highs, studio quality",
+   "text": "The recipe needs two cups of flour, two eggs, and a pinch of salt.",
+   "a": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-50-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   },
+   "b": {
+    "name": "Doosha avg 13500 + EQ",
+    "file": "eval-50-joint-noise-avg-13500-eq.wav",
+    "stage": "file"
+   }
+  }
+ ]
+}

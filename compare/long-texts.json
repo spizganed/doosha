@@ -1,0 +1,8 @@
+[
+  {"title": "Story with dialogue",
+   "text": "The rain had been falling since noon, and by evening the old harbor road was a river of lamplight. Marta stood at the window with her coat still on. \"Are you sure he is coming tonight?\" she asked. Her brother shrugged and kept winding the clock. \"He said nine o'clock, and he has never been late in his life.\" Somewhere below, a door slammed, and both of them looked up. It was only the wind. Marta laughed, a little too loudly, and sat down at last. \"Fine,\" she said. \"We wait. But if he brings that dreadful dog again, I am leaving through the back door!\""},
+  {"title": "News with numbers",
+   "text": "On March 14th, the city council approved a budget of 4.2 million dollars for the new riverside library. Construction will begin in June and should take about 18 months, according to the mayor's office. The building will have three floors, a rooftop garden, and room for roughly 120,000 books. Dr. Susan Whitfield, who led the project, said the design cuts energy use by 35 percent compared with the old library on Elm Street. Opening day is planned for the first week of December, and tickets for the ceremony go on sale on October 2nd."},
+  {"title": "Assistant reply",
+   "text": "I checked the logs and found three problems. First, the server restarted at 3:15 in the morning, which is why the report is missing. Second, the backup job failed twice because the disk was full, so I cleared about 20 gigabytes of old files. Third, one of the settings pointed to a folder that no longer exists. I fixed it and ran the job again, and it finished without errors. Do you want me to set up an alert, so you get a message the next time the disk is almost full? It takes only a minute, and I would recommend it."}
+]

@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121216">
+<title>Doosha compare</title>
+<style>
+  :root {
+    --bg: #121216; --surface: #1d1d23; --text: #e6e6ec; --muted: #a7a8b2; --line: #383842;
+    --accent: #b9bdff; --on-accent: #1a1d5c; --error: #f2b8b5;
+    --radius: 14px; --gap: 12px; --pad: 16px; --target: 48px;
+    --fast: 150ms;
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f6f8; --surface: #ffffff; --text: #1b1b1f; --muted: #5d5e66; --line: #d6d6dd;
+    --accent: #4b53c9; --on-accent: #ffffff; --error: #b3261e;
+    color-scheme: light;
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --fast: 0ms; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: var(--pad); display: grid; gap: calc(var(--gap) * 1.5); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
+  h1 { font-size: 22px; margin: 4px 0 0; }
+  .theme { min-height: var(--target); min-width: var(--target); padding: 0 14px; font-weight: 500; font-size: 15px;
+           background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 999px; }
+  @media (max-width: 480px) {
+    :root { --pad: 12px; --gap: 10px; }
+    main { padding: 12px 12px 32px; }
+    .chip span { padding: 0 14px; font-size: 15px; }
+    .row { flex-wrap: wrap; }
+  }
+  .card { background: var(--surface); border-radius: var(--radius); padding: var(--pad); display: grid; gap: var(--gap); }
+  label.title { font-size: 14px; color: var(--muted); }
+  select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+                     border-radius: 10px; padding: 12px; min-height: var(--target); }
+  textarea { min-height: 96px; resize: vertical; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .chip span { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 16px; border-radius: 999px;
+               border: 1px solid var(--line); cursor: pointer; transition: background var(--fast), color var(--fast); }
+  .chip input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .chip input:checked + span::before { content: "✓"; margin-right: 6px; }
+  .chip input:disabled + span { opacity: 0.45; cursor: not-allowed; }
+  .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; align-items: center; gap: var(--gap); min-height: var(--target); }
+  .row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); min-height: var(--target); }
+  .value { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+  button { font: inherit; font-weight: 600; min-height: 56px; border: 0; border-radius: var(--radius);
+           background: var(--accent); color: var(--on-accent); cursor: pointer; transition: opacity var(--fast); }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  .hint { font-size: 14px; color: var(--muted); margin: 0; }
+  .error { color: var(--error); font-size: 14px; margin: 0; }
+  .take { display: grid; gap: 6px; }
+  .take audio { width: 100%; }
+  .take b { font-size: 15px; }
+  .take small { color: var(--muted); }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--surface); border-radius: 999px; }
+  .tabs button { min-height: var(--target); border-radius: 999px; background: transparent; color: var(--text); font-weight: 600; }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+  .secondary { background: var(--bg); color: var(--text); border: 1px solid var(--line); min-height: var(--target); }
+  .secondary.playing { border-color: var(--accent); color: var(--accent); }
+  .play { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .verdict { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .verdict .chip span { justify-content: center; width: 100%; padding: 0 8px; }
+  .test h2 { font-size: 17px; margin: 0; }
+  .test .sentence { font-size: 15px; margin: 0; }
+  .test input[type=text] { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+                           border-radius: 10px; padding: 12px; min-height: var(--target); }
+  .test.done { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .long h2 { font-size: 17px; margin: 0; }
+  .long .words { font-size: 14px; color: var(--muted); margin: 0; }
+  .long .body { font-size: 15px; margin: 0; }
+  .long .numbers { font-size: 14px; margin: 0; font-variant-numeric: tabular-nums; }
+  .long audio { width: 100%; }
+  .long .numbers:empty, .long .error:empty { display: none; }
+  .saved { font-size: 14px; color: var(--accent); margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Doosha compare</h1>
+    <button class="theme" id="theme" type="button" aria-label="Switch between dark and light">Light</button>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Page">
+    <button type="button" role="tab" id="tabTest" aria-selected="true" aria-controls="testView">Test</button>
+    <button type="button" role="tab" id="tabCustom" aria-selected="false" aria-controls="customView">Custom</button>
+    <button type="button" role="tab" id="tabLong" aria-selected="false" aria-controls="longView">Long</button>
+  </div>
+
+  <div id="testView" role="tabpanel" aria-labelledby="tabTest" style="display: grid; gap: calc(var(--gap) * 1.5);">
+    <p class="hint" id="testIntro">Loading the tests…</p>
+    <div id="tests" style="display: grid; gap: calc(var(--gap) * 1.5);"></div>
+  </div>
+
+  <div id="longView" role="tabpanel" aria-labelledby="tabLong" hidden style="display: grid; gap: calc(var(--gap) * 1.5);">
+    <section class="card">
+      <label class="title" for="longModel">Model</label>
+      <select id="longModel"></select>
+      <p class="hint">Each text goes through the model sentence by sentence, as a player would speak it. The numbers show the speed on this phone.</p>
+      <button id="longAll" type="button">Make all three</button>
+    </section>
+    <div id="longCards" style="display: grid; gap: calc(var(--gap) * 1.5);"></div>
+  </div>
+
+  <div id="customView" role="tabpanel" aria-labelledby="tabCustom" hidden style="display: grid; gap: calc(var(--gap) * 1.5);">
+
+  <section class="card">
+    <label class="title" for="pick">Sentence</label>
+    <select id="pick"><option value="">Your own text (no teacher)</option></select>
+    <textarea id="text" aria-label="Text to speak">The recipe needs two cups of flour, two eggs, and a pinch of salt.</textarea>
+    <p class="hint" id="teacherHint"></p>
+  </section>
+
+  <section class="card">
+    <span class="title">Voice</span>
+    <div class="chips" id="stages" role="radiogroup" aria-label="Voice"></div>
+  </section>
+
+  <section class="card">
+    <span class="title">Options</span>
+    <label class="row"><input type="checkbox" id="int8"> Phone build (int8)</label>
+    <label class="row"><input type="checkbox" id="eq"> Matched EQ (warmer)</label>
+    <label class="row"><input type="checkbox" id="clean"> Clean floor (quieter pauses and breaths)</label>
+    <label class="row"><input type="checkbox" id="breaths"> Soften breaths (-10 dB at commas)</label>
+    <label class="row">Band <select id="band" aria-label="Band"><option value="full">Full</option><option value="low">Below 5 kHz only</option><option value="high">Above 5 kHz only</option></select></label>
+    <label class="row">Warmth <input type="range" id="warmth" min="0" max="5" step="0.5" value="0"><span class="value" id="warmthValue">+0.0 dB</span></label>
+    <label class="row">Highs <input type="range" id="highs" min="-8" max="2" step="1" value="0"><span class="value" id="highsValue">+0 dB</span></label>
+    <label class="row">Pitch range <input type="range" id="range" min="0.8" max="1.4" step="0.05" value="1"><span class="value" id="rangeValue">1.00</span></label>
+    <label class="row">Speed <input type="range" id="speed" min="0.8" max="1.2" step="0.05" value="1"><span class="value" id="speedValue">1.00</span></label>
+  </section>
+
+  <button id="play">Play</button>
+  <p class="error" id="error" role="alert"></p>
+
+  <section class="card" id="takesCard" hidden>
+    <span class="title">Takes (newest first)</span>
+    <div id="takes" class="take"></div>
+  </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+function setTheme(theme) {
+  if (theme === "light") document.documentElement.dataset.theme = "light";
+  else delete document.documentElement.dataset.theme;
+  $("theme").textContent = theme === "light" ? "Dark" : "Light";
+  document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f6f6f8" : "#121216";
+  try { localStorage.setItem("theme", theme); } catch (e) {}
+}
+let savedTheme = "dark";
+try { savedTheme = localStorage.getItem("theme") || "dark"; } catch (e) {}
+setTheme(savedTheme);
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+let sentences = [];
+
+function teacherAvailable() { return sentences.includes($("text").value.trim()); }
+
+function refreshTeacher() {
+  const ok = teacherAvailable();
+  const teacher = document.querySelector('input[value="teacher"]');
+  if (teacher) {
+    teacher.disabled = !ok;
+    if (!ok && teacher.checked) document.querySelector('input[name="stage"]:not([value="teacher"])').checked = true;
+  }
+  $("teacherHint").textContent = ok ? "The teacher clip exists for this sentence." : "Teacher: only for the listed sentences.";
+  refreshInt8();
+}
+
+function refreshInt8() {
+  const chosen = document.querySelector('input[name="stage"]:checked');
+  const has = chosen && chosen.dataset.int8 === "true";
+  const teacher = chosen && chosen.value === "teacher";
+  $("int8").disabled = !has;
+  $("eq").disabled = teacher;
+  $("clean").disabled = teacher;
+  $("breaths").disabled = teacher;
+  $("warmth").disabled = teacher;
+  $("highs").disabled = teacher;
+  if (!has) $("int8").checked = false;
+}
+
+function chip(value, label, int8, checked) {
+  const wrap = document.createElement("label");
+  wrap.className = "chip";
+  wrap.innerHTML = `<input type="radio" name="stage" value="${value}" data-int8="${int8}"${checked ? " checked" : ""}><span></span>`;
+  wrap.querySelector("span").textContent = label;
+  wrap.querySelector("input").addEventListener("change", refreshInt8);
+  return wrap;
+}
+
+async function load() {
+  const options = await (await fetch("/api/options")).json();
+  sentences = options.sentences;
+  for (const s of sentences) $("pick").add(new Option(s, s));
+  $("stages").append(chip("teacher", "Teacher (Qwen3-TTS)", false, false));
+  options.stages.forEach((s, i) => $("stages").append(chip(s.id, s.label, s.int8, i === options.stages.length - 1)));
+  if (sentences.length) { $("pick").value = sentences[3] || sentences[0]; $("text").value = $("pick").value; }
+  refreshTeacher();
+}
+
+$("pick").addEventListener("change", () => { if ($("pick").value) $("text").value = $("pick").value; refreshTeacher(); });
+$("text").addEventListener("input", () => { $("pick").value = teacherAvailable() ? $("text").value.trim() : ""; refreshTeacher(); });
+for (const [input, out, unit, digits] of [["warmth", "warmthValue", " dB", 1], ["highs", "highsValue", " dB", 0]])
+  $(input).addEventListener("input", () => { const v = Number($(input).value); $(out).textContent = (v >= 0 ? "+" : "") + v.toFixed(digits) + unit; });
+for (const [input, out] of [["range", "rangeValue"], ["speed", "speedValue"]])
+  $(input).addEventListener("input", () => { $(out).textContent = Number($(input).value).toFixed(2); });
+
+$("play").addEventListener("click", async () => {
+  const stage = document.querySelector('input[name="stage"]:checked');
+  const request = { text: $("text").value, stage: stage.value, int8: $("int8").checked, eq: $("eq").checked,
+                    pitch_range: Number($("range").value), speed: Number($("speed").value),
+                    warmth: Number($("warmth").value), highs: Number($("highs").value), band: $("band").value, clean: $("clean").checked, breaths: $("breaths").checked };
+  $("play").disabled = true; $("play").textContent = "Making audio…"; $("error").textContent = "";
+  try {
+    const response = await fetch("/api/say", { method: "POST", body: JSON.stringify(request) });
+    if (!response.ok) throw new Error(await response.text());
+    const url = URL.createObjectURL(await response.blob());
+    const take = document.createElement("div");
+    take.className = "take";
+    const name = stage.parentElement.textContent.trim();
+    const bandLabel = request.band === "low" ? "below 5 kHz" : request.band === "high" ? "above 5 kHz" : "";
+    const extras = stage.value === "teacher" ? [bandLabel].filter(Boolean) : [bandLabel,request.int8 ? "int8" : "", request.eq ? "EQ" : "", request.clean ? "clean floor" : "", request.breaths ? "soft breaths" : "", request.warmth ? `warmth +${request.warmth} dB` : "", request.highs ? `highs ${request.highs > 0 ? "+" : ""}${request.highs} dB` : "",
+      request.pitch_range !== 1 ? `pitch ${request.pitch_range.toFixed(2)}` : "", request.speed !== 1 ? `speed ${request.speed.toFixed(2)}` : ""].filter(Boolean);
+    take.innerHTML = `<b></b><small></small><audio controls src="${url}"></audio>`;
+    take.querySelector("b").textContent = name + (extras.length ? " · " + extras.join(" · ") : "");
+    take.querySelector("small").textContent = request.text;
+    $("takes").prepend(take);
+    $("takesCard").hidden = false;
+    take.querySelector("audio").play().catch(() => {});
+  } catch (error) {
+    $("error").textContent = "Could not make audio: " + error.message;
+  } finally {
+    $("play").disabled = false; $("play").textContent = "Play";
+  }
+});
+
+// Tabs: Test (what to judge now), Custom (all controls) and Long (three long texts, one model).
+const TABS = ["Test", "Custom", "Long"];
+function showTab(name) {
+  for (const t of TABS) { $("tab" + t).setAttribute("aria-selected", t === name); $(t.toLowerCase() + "View").hidden = t !== name; }
+  try { localStorage.setItem("tab", name); } catch (e) {}
+}
+for (const t of TABS) $("tab" + t).addEventListener("click", () => showTab(t));
+const fromLink = TABS.find((t) => t.toLowerCase() === location.hash.slice(1));   // page.html#long opens the Long tab
+try { const saved = localStorage.getItem("tab"); if (TABS.includes(saved)) showTab(saved); else if (saved === "custom") showTab("Custom"); } catch (e) {}
+if (fromLink) showTab(fromLink);
+
+// Blind A/B tests from /api/tests. Each card plays A, B and the teacher, then saves a verdict.
+let current = null;
+function stopAll() { if (current) { current.audio.pause(); current.button.classList.remove("playing"); current = null; } }
+async function fetchAudio(spec, text) {
+  const response = await fetch("/api/say", { method: "POST", body: JSON.stringify({ ...spec, text }) });
+  if (!response.ok) throw new Error(await response.text());
+  return URL.createObjectURL(await response.blob());
+}
+function testCard(test, index, round) {
+  const card = document.createElement("section");
+  card.className = "card test";
+  const flip = Math.random() < 0.5;
+  const a = flip ? test.b : test.a, b = flip ? test.a : test.b;
+  card.innerHTML = `<h2></h2><p class="hint listen"></p><p class="sentence"></p>
+    <div class="play"><button type="button" class="secondary" data-k="a">Play A</button>
+    <button type="button" class="secondary" data-k="b">Play B</button>
+    <button type="button" class="secondary" data-k="t">Teacher</button></div>
+    <div class="verdict" role="radiogroup" aria-label="Which sounds better">
+      <label class="chip"><input type="radio" name="v${index}" value="a"><span>A better</span></label>
+      <label class="chip"><input type="radio" name="v${index}" value="same"><span>Same</span></label>
+      <label class="chip"><input type="radio" name="v${index}" value="b"><span>B better</span></label></div>
+    <input type="text" placeholder="Note (optional): what you heard" aria-label="Note">
+    <button type="button" class="save" disabled>Save</button><p class="saved" hidden></p><p class="error" role="alert"></p>`;
+  card.querySelector("h2").textContent = `Test ${index + 1}`;   // a neutral title: the comparison stays hidden
+  card.querySelector(".listen").textContent = "Listen for: " + test.listen;
+  card.querySelector(".sentence").textContent = test.text;
+  const specs = { a, b, t: { stage: "teacher" } }, cache = {};
+  card.querySelectorAll(".play button").forEach((button) => button.addEventListener("click", async () => {
+    const k = button.dataset.k;
+    if (current && current.button === button) { stopAll(); return; }
+    stopAll();
+    card.querySelector(".error").textContent = "";
+    const label = button.textContent;
+    try {
+      if (!cache[k]) { button.textContent = "Loading…"; button.disabled = true; cache[k] = await fetchAudio(specs[k], test.text); }
+      const audio = new Audio(cache[k]);
+      current = { audio, button };
+      button.classList.add("playing");
+      audio.addEventListener("ended", () => { if (current && current.audio === audio) stopAll(); });
+      await audio.play();
+    } catch (error) {
+      card.querySelector(".error").textContent = "Could not play: " + error.message;
+    } finally { button.textContent = label; button.disabled = false; }
+  }));
+  const save = card.querySelector(".save");
+  card.querySelectorAll(".verdict input").forEach((input) => input.addEventListener("change", () => { save.disabled = false; }));
+  save.addEventListener("click", async () => {
+    const choice = card.querySelector(".verdict input:checked").value;
+    const better = choice === "same" ? "same" : (choice === "a" ? a.name : b.name);
+    save.disabled = true; save.textContent = "Saving…";
+    try {
+      const response = await fetch("/api/verdict", { method: "POST", body: JSON.stringify({ round, test: test.id, better,
+        a: a.name, b: b.name, note: card.querySelector("input[type=text]").value }) });
+      if (!response.ok) throw new Error(await response.text());
+      // The names stay hidden until the round is scored, and the first answer is final.
+      card.classList.add("done");
+      card.querySelectorAll(".verdict input, input[type=text]").forEach((input) => { input.disabled = true; });
+      const saved = card.querySelector(".saved");
+      saved.textContent = "Saved."; saved.hidden = false;
+      save.textContent = "Saved";
+    } catch (error) {
+      card.querySelector(".error").textContent = "Could not save: " + error.message; save.disabled = false; save.textContent = "Save";
+    }
+  });
+  return card;
+}
+async function loadTests() {
+  const data = await (await fetch("/api/tests")).json();
+  $("testIntro").textContent = data.intro;
+  // A random order on each load, so pairs of one kind do not come together.
+  const tests = data.tests.slice();
+  for (let i = tests.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [tests[i], tests[j]] = [tests[j], tests[i]]; }
+  tests.forEach((test, i) => $("tests").append(testCard(test, i, data.round)));
+}
+loadTests().catch((error) => { $("testIntro").textContent = "Could not load the tests: " + error.message; });
+
+// Long tab: three long texts through one model, with the speed of the phone.
+async function longCard(item, index) {
+  const card = document.createElement("section");
+  card.className = "card long";
+  card.innerHTML = `<h2></h2><p class="words"></p><p class="body"></p>
+    <button type="button" class="make">Make audio</button>
+    <p class="numbers" aria-live="polite"></p><p class="error" role="alert"></p><audio controls hidden></audio>`;
+  card.querySelector("h2").textContent = `${index + 1}. ${item.title}`;
+  card.querySelector(".words").textContent = `${item.text.split(/\s+/).length} words`;
+  card.querySelector(".body").textContent = item.text;
+  const button = card.querySelector(".make");
+  card.make = async () => {
+    button.disabled = true; button.textContent = "Making audio…";
+    card.querySelector(".error").textContent = ""; card.querySelector(".numbers").textContent = "";
+    try {
+      const response = await fetch("/api/say", { method: "POST", body: JSON.stringify({ text: item.text, stage: $("longModel").value, split: true }) });
+      if (!response.ok) throw new Error(await response.text());
+      const synth = Number(response.headers.get("X-Synth-Seconds")), audioSeconds = Number(response.headers.get("X-Audio-Seconds"));
+      const first = Number(response.headers.get("X-First-Seconds")), count = response.headers.get("X-Chunks");
+      card.querySelector(".numbers").textContent =
+        `${audioSeconds.toFixed(1)} s of speech in ${synth.toFixed(1)} s: ${(audioSeconds / synth).toFixed(1)}× real time · first words after ${first.toFixed(2)} s · ${count} sentences`;
+      const audio = card.querySelector("audio");
+      audio.src = URL.createObjectURL(await response.blob()); audio.hidden = false;
+      return audio;
+    } catch (error) {
+      card.querySelector(".error").textContent = "Could not make audio: " + error.message;
+    } finally { button.disabled = false; button.textContent = "Make audio again"; }
+  };
+  button.addEventListener("click", async () => { const audio = await card.make(); if (audio) audio.play().catch(() => {}); });
+  return card;
+}
+async function loadLong() {
+  const [texts, options] = await Promise.all([fetch("/api/long").then((r) => r.json()), fetch("/api/options").then((r) => r.json())]);
+  options.stages.forEach((s) => $("longModel").add(new Option(s.id + " · " + s.label, s.id)));
+  const best = options.stages.find((s) => s.id === "doosha-avg13500-eq") || options.stages[options.stages.length - 1];
+  $("longModel").value = best.id;
+  const cards = [];
+  for (let i = 0; i < texts.length; i++) { const card = await longCard(texts[i], i); cards.push(card); $("longCards").append(card); }
+  $("longModel").addEventListener("change", () => cards.forEach((c) => { c.querySelector("audio").hidden = true; c.querySelector(".numbers").textContent = ""; c.querySelector(".make").textContent = "Make audio"; }));
+  $("longAll").addEventListener("click", async () => {
+    $("longAll").disabled = true;
+    for (const card of cards) await card.make();
+    $("longAll").disabled = false;
+  });
+}
+loadLong().catch((error) => { $("longCards").textContent = "Could not load the long texts: " + error.message; });
+
+load().catch((error) => { $("error").textContent = "Could not load the voices: " + error.message + ". Is the server running?"; });
+</script>
+</body>
+</html>
