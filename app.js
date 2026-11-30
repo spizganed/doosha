@@ -1,6 +1,16 @@
 // The page: loads the voice on request, speaks a text sentence by sentence, moves the ghost with the loudness,
 // and lists the audio samples. The model and the text front end run in worker.js.
 const $ = (id) => document.getElementById(id);
+
+// Dark is the default. The choice of the reader is kept in the browser.
+function theme(name) {
+  if (name === "light") document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  $("theme").textContent = name === "light" ? "Dark" : "Light";
+  document.querySelector('meta[name="theme-color"]').content = name === "light" ? "#fbf4f7" : "#1a1319";
+  try { localStorage.setItem("theme", name); } catch (e) {}
+}
+theme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+$("theme").addEventListener("click", () => theme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
 const demo = $("demo"), speak = $("speak"), stop = $("stop"), bar = $("bar"), statusLine = $("status");
 const worker = new Worker("worker.js");
 let ready = false, loading = null, nextId = 0, activeId = 0, player = null, context = null, analyser = null, meter = 0;
