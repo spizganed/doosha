@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doosha: a small voice with a soft breath</title>
+<meta name="description" content="Doosha is a small English text-to-speech model with one soft, slightly husky female voice. It is 35 MB, runs on a phone without a network, and speaks in your browser on this page.">
+<meta name="color-scheme" content="dark light">
+<meta property="og:title" content="Doosha: a small voice with a soft breath">
+<meta property="og:description" content="A 35 MB English text-to-speech model, one soft female voice, runs on a phone. Try it in the browser.">
+<meta property="og:image" content="https://spizganed.github.io/doosha/assets/doosha-icon.png">
+<link rel="icon" href="assets/doosha-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#try">Skip to the demo</a>
+
+<header class="top">
+  <a class="name" href="#top" id="top">Doosha</a>
+  <nav aria-label="Page">
+    <a href="#try">Try it</a>
+    <a href="#listen">Listen</a>
+    <a href="#about">About</a>
+    <a href="https://github.com/spizganed/doosha">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <svg id="ghost" class="ghost" viewBox="130 70 252 370" role="img" aria-label="Doosha: a ghost with a flame on its head">
+      <defs><linearGradient id="flame" x1="0" y1="0" x2="0" y2="1"><stop offset="0.15" stop-color="#F7B6D2"/><stop offset="0.9" stop-color="#B8336F"/></linearGradient></defs>
+      <path d="M150 300 C150 232 176 192 206 168 C204 200 214 214 230 222 C226 170 248 130 282 92 C276 150 300 170 324 192 C348 214 362 248 362 300 L362 392 Q336 422 309 392 Q282 362 256 392 Q229 422 203 392 Q176 362 150 392 Z" fill="url(#flame)"/>
+      <ellipse cx="222" cy="292" rx="14" ry="20" class="eye"/><ellipse cx="290" cy="292" rx="14" ry="20" class="eye"/><ellipse cx="256" cy="342" rx="11" ry="14" class="eye"/>
+    </svg>
+    <div>
+      <h1>A small voice with a soft breath.</h1>
+      <p class="lead">Doosha reads English aloud in one voice: a young woman, soft and a little husky, warm and unhurried. The whole model is 35 MB. It runs on a phone with no network, and it runs on this page.</p>
+      <p class="actions"><a class="button" href="#try">Hear it</a> <a class="plain" href="https://github.com/spizganed/doosha">Read the code</a></p>
+    </div>
+  </section>
+
+  <section id="try" aria-labelledby="try-h">
+    <h2 id="try-h">Try it</h2>
+    <p>Type a text and press the button. Doosha speaks it here, in your browser. Nothing you type leaves this page.</p>
+    <div class="demo" id="demo" data-state="idle">
+      <label for="text">Text</label>
+      <textarea id="text" rows="6" spellcheck="false">The rain had been falling since noon, and by evening the old harbor road was a river of lamplight. Marta stood at the window with her coat still on.</textarea>
+      <div class="presets" id="presets" aria-label="Longer texts to try"></div>
+      <div class="controls">
+        <button id="speak" type="button">Load the voice and speak</button>
+        <button id="stop" type="button" class="quiet" hidden>Stop</button>
+      </div>
+      <progress id="bar" max="1" hidden aria-label="Download progress"></progress>
+      <p id="status" role="status" aria-live="polite">The first visit downloads about 60 MB. Your browser keeps it, so the next visit starts at once.</p>
+      <p id="result" class="result" hidden></p>
+      <a id="download" class="plain" download="doosha.wav" hidden>Save the audio as a WAV file</a>
+    </div>
+    <p class="small">This page runs the model on one thread of your device, slower than the phone app would. Long texts take a while to make; each sentence plays as soon as it is ready.</p>
+  </section>
+
+  <section id="listen" aria-labelledby="listen-h">
+    <h2 id="listen-h">Listen</h2>
+    <p>The first three sentences of the held-out test set, not picked. Each is read by the teacher model (Qwen3-TTS) and by Doosha.</p>
+    <div id="pairs" class="pairs"></div>
+    <h3>Longer</h3>
+    <p>Three texts of about 100 words, read by Doosha one sentence after the other, as an app would.</p>
+    <div id="longs" class="longs"></div>
+  </section>
+
+  <section id="about" aria-labelledby="about-h">
+    <h2 id="about-h">About</h2>
+    <p>The name comes from the Polish word <em>dusza</em>: soul, breath. The voice was designed from a written description with the Qwen3-TTS VoiceDesign model: a young woman, about twenty, soft and slightly husky, warm, kind and caring, with slow, clear diction. It is not a recording and not an imitation of anyone.</p>
+    <dl class="facts">
+      <dt>Size</dt><dd>One ONNX file of 34.6 MB: a student model that turns phonemes into frame features, and a HiFTNet vocoder that turns those into 24 kHz sound.</dd>
+      <dt>Speed</dt><dd>On a Nothing Phone 3a, on the CPU: 7.5 to 9.8 times faster than real time on four threads, the first words after about 0.6 s, 252 MB of memory.</dd>
+      <dt>Made</dt><dd>A large teacher model read 36,236 sentences in this voice. The small model learned from that speech, then the student and the vocoder were trained together.</dd>
+      <dt>Open</dt><dd>Apache License 2.0. The code, the recipe and everything we tried that did not work are in the repository.</dd>
+    </dl>
+    <h3>Where it falls short</h3>
+    <ul class="plain-list">
+      <li>The teacher is softer, cleaner and fuller. A listening score (NISQA) puts Doosha at 4.10 and the teacher at 4.59.</li>
+      <li>Stops at the end of a phrase are rougher, "ch" and "j" are a little loud, and there is a faint hiss next to speech.</li>
+      <li>English only, one voice, one style. Numbers, dates and abbreviations can be read wrongly.</li>
+    </ul>
+    <h3>Use it</h3>
+    <p>Everything is in the <a href="https://github.com/spizganed/doosha">repository</a>: the model card, how to train it in the cloud, on your own GPU (Linux, Windows, macOS) and what a phone can and cannot do, and the data sheet of the sentences. The model files are on the <a href="https://github.com/spizganed/doosha/releases">releases page</a>.</p>
+    <h3>Credits</h3>
+    <p>Part of the code began as a copy of <a href="https://huggingface.co/n4ze3m/tiny-voca">tiny-voca</a> by Muhammed Nazeem and of <a href="https://github.com/yl4579/HiFTNet">HiFTNet</a> by Aaron (Yinghao) Li. The text front end is <a href="https://github.com/n4ze3m/dizione">dizione</a>. The teacher is <a href="https://github.com/QwenLM/Qwen3-TTS">Qwen3-TTS</a>. The sentences come from Mozilla Common Voice (CC0) and the tiny-voca dataset (CC BY 4.0). This page runs the model with ONNX Runtime Web and Pyodide. The full list is in <a href="https://github.com/spizganed/doosha/blob/main/NOTICE">NOTICE</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Doosha, Apache License 2.0. <a href="https://github.com/spizganed/doosha">github.com/spizganed/doosha</a></p>
+</footer>
+
+<script src="player.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

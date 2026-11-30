@@ -1,0 +1,87 @@
+/* Doosha: ink plum for the night, ember rose for the flame, a pale breath for the text. One idea: the ghost moves with the voice. */
+:root {
+  --ink: #1a1319;        /* page */
+  --dusk: #261b24;       /* the demo panel */
+  --line: #43323f;       /* borders */
+  --breath: #efe6ea;     /* text */
+  --mauve: #b8a8b3;     /* quiet text */
+  --ember: #f7b6d2;      /* links, focus */
+  --magenta: #b8336f;    /* the main button */
+  --on-magenta: #ffffff;
+  --eye: #1a1319;
+  --voice: 0;
+  color-scheme: dark light;
+}
+@media (prefers-color-scheme: light) {
+  :root { --ink: #fbf4f7; --dusk: #f3e6ec; --line: #dcc7d1; --breath: #2a1a25; --mauve: #6b5663; --ember: #a02a60; --magenta: #a8265f; --eye: #fbf4f7; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--ink); color: var(--breath); font: 1.0625rem/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--ember); text-underline-offset: 0.2em; }
+a:focus-visible, button:focus-visible, textarea:focus-visible, audio:focus-visible { outline: 3px solid var(--ember); outline-offset: 3px; border-radius: 6px; }
+.skip { position: absolute; left: 1rem; top: -4rem; background: var(--breath); color: var(--ink); padding: 0.75rem 1rem; border-radius: 8px; z-index: 2; }
+.skip:focus { top: 1rem; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem; }
+.name { color: var(--breath); font-weight: 700; font-size: 1.25rem; text-decoration: none; letter-spacing: 0.01em; }
+.top nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+.top nav a { color: var(--mauve); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.top nav a:hover { color: var(--breath); }
+
+main, footer { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
+section { padding: 3.5rem 0 0; max-width: 42rem; }
+.hero { max-width: none; display: grid; gap: 2rem; align-items: center; padding-top: 2rem; }
+@media (min-width: 760px) { .hero { grid-template-columns: 17rem 1fr; gap: 4rem; padding-top: 4rem; } }
+.hero > div { max-width: 40rem; }
+h1 { font-size: clamp(2.3rem, 6.5vw, 3.9rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 1.25rem; font-weight: 700; }
+h2 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 0.75rem; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+.lead { font-size: 1.2rem; color: var(--mauve); margin: 0 0 1.5rem; }
+.small { font-size: 0.95rem; color: var(--mauve); }
+.actions { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; margin: 0; }
+.button, button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 1.5rem; border: 0; border-radius: 999px; background: var(--magenta); color: var(--on-magenta); font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; transition: transform 120ms; }
+.button:active, button:active { transform: scale(0.98); }
+button:disabled { opacity: 0.65; cursor: progress; }
+button.quiet { background: transparent; color: var(--breath); border: 1px solid var(--line); }
+.plain { color: var(--ember); }
+
+/* The ghost breathes slowly; when the voice speaks it glows and lifts with the loudness. */
+.ghost { width: min(13rem, 60vw); height: auto; justify-self: center; overflow: visible;
+  transform: translateY(calc(var(--voice) * -6px)) scale(calc(1 + var(--voice) * 0.04));
+  filter: drop-shadow(0 0 calc(4px + var(--voice) * 34px) rgb(247 182 210 / calc(0.18 + var(--voice) * 0.6)));
+  animation: breathe 5.2s ease-in-out infinite; transform-origin: 50% 90%; }
+.ghost .eye { fill: var(--eye); }
+@keyframes breathe { 50% { transform: translateY(calc(var(--voice) * -6px - 3px)) scale(calc(1.015 + var(--voice) * 0.04)); } }
+@media (prefers-reduced-motion: reduce) { .ghost { animation: none; } }
+
+.demo { background: var(--dusk); border-radius: 18px; padding: 1.25rem; display: grid; gap: 0.75rem; }
+.demo label { font-size: 0.95rem; color: var(--mauve); }
+textarea { width: 100%; font: inherit; color: var(--breath); background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 1rem; resize: vertical; min-height: 9rem; }
+.presets { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.presets button { min-height: 44px; padding: 0 1rem; background: transparent; color: var(--breath); border: 1px solid var(--line); font-weight: 500; }
+.controls { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+progress { width: 100%; height: 0.5rem; accent-color: var(--magenta); }
+#status, .result { margin: 0; color: var(--mauve); font-size: 0.95rem; }
+.result { color: var(--breath); }
+.demo[data-state="error"] #status { color: var(--ember); }
+
+.pairs, .longs { display: grid; gap: 1.75rem; margin-top: 1rem; }
+figure { margin: 0; display: grid; gap: 0.5rem; }
+figcaption { font-size: 1.05rem; }
+.row { display: grid; gap: 0.25rem; }
+.row span { font-size: 0.9rem; color: var(--mauve); }
+audio { width: 100%; height: 44px; }
+.longs details { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.longs summary { cursor: pointer; color: var(--mauve); min-height: 44px; display: flex; align-items: center; }
+.longs p { margin: 0.5rem 0 0; font-size: 0.98rem; }
+
+.facts { display: grid; gap: 0.25rem 1.5rem; margin: 1.5rem 0 0; }
+@media (min-width: 640px) { .facts { grid-template-columns: 6rem 1fr; } }
+.facts dt { font-weight: 650; }
+.facts dd { margin: 0 0 0.75rem; color: var(--mauve); }
+.plain-list { padding-left: 1.2rem; color: var(--mauve); }
+.plain-list li { margin-bottom: 0.4rem; }
+footer { padding-top: 4rem; padding-bottom: 3rem; color: var(--mauve); font-size: 0.95rem; }

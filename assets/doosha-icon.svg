@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0.15" stop-color="#F7B6D2"/><stop offset="0.9" stop-color="#B8336F"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="#111012"/><path d="M150 300 C150 232 176 192 206 168 C204 200 214 214 230 222 C226 170 248 130 282 92 C276 150 300 170 324 192 C348 214 362 248 362 300 L362 392 Q336 422 309 392 Q282 362 256 392 Q229 422 203 392 Q176 362 150 392 Z" fill="url(#f)"/>
+<ellipse cx="222" cy="292" rx="14" ry="20" fill="#111012"/><ellipse cx="290" cy="292" rx="14" ry="20" fill="#111012"/><ellipse cx="256" cy="342" rx="11" ry="14" fill="#111012"/></svg>
