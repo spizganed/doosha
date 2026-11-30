@@ -50,3 +50,4 @@ cloud/
 server-setup.sh
 site-build/
 .playwright-mcp/
+release/
