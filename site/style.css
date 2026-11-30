@@ -10,10 +10,9 @@
   --on-magenta: #ffffff;
   --eye: #1a1319;
   --voice: 0;
-  color-scheme: dark light;
+  color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  :root { --ink: #fbf4f7; --dusk: #f3e6ec; --line: #dcc7d1; --breath: #2a1a25; --mauve: #6b5663; --ember: #a02a60; --magenta: #a8265f; --eye: #fbf4f7; }
+:root[data-theme="light"] { --ink: #fbf4f7; --dusk: #f3e6ec; --line: #dcc7d1; --breath: #2a1a25; --mauve: #6b5663; --ember: #a02a60; --magenta: #a8265f; --eye: #fbf4f7; color-scheme: light; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -30,6 +29,8 @@ a:focus-visible, button:focus-visible, textarea:focus-visible, audio:focus-visib
 .top nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
 .top nav a { color: var(--mauve); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .top nav a:hover { color: var(--breath); }
+.top nav button { min-height: 44px; padding: 0 1rem; background: transparent; color: var(--mauve); border: 1px solid var(--line); font-weight: 500; }
+.top nav button:hover { color: var(--breath); }
 
 main, footer { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
 section { padding: 3.5rem 0 0; max-width: 42rem; }
@@ -57,7 +58,7 @@ button.quiet { background: transparent; color: var(--breath); border: 1px solid 
 @keyframes breathe { 50% { transform: translateY(calc(var(--voice) * -6px - 3px)) scale(calc(1.015 + var(--voice) * 0.04)); } }
 @media (prefers-reduced-motion: reduce) { .ghost { animation: none; } }
 
-.demo { background: var(--dusk); border-radius: 18px; padding: 1.25rem; display: grid; gap: 0.75rem; }
+.demo { background: var(--dusk); border-radius: 18px; padding: 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .demo label { font-size: 0.95rem; color: var(--mauve); }
 textarea { width: 100%; font: inherit; color: var(--breath); background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 1rem; resize: vertical; min-height: 9rem; }
 .presets { display: flex; gap: 0.5rem; flex-wrap: wrap; }
