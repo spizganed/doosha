@@ -1,0 +1,13 @@
+[package]
+name = "doosha-ort-bench"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic"] }
+ndarray = "0.17"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
