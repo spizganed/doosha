@@ -19,13 +19,14 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 from .env import AttrDict
+from .mel100 import Mel100
 from .models import (Generator, MultiPeriodDiscriminator, MultiResSpecDiscriminator, discriminator_loss,
                      discriminator_TPRLS_loss, feature_loss, generator_loss, generator_TPRLS_loss)
 
 SR, HOP = 24000, 256
 
 
-INPUTS = {"mel": (80, -11.5129), "hidden": (192, 0.0)}    # channels, pad value (log(1e-5) for the mel)
+INPUTS = {"mel": (80, -11.5129), "mel100": (100, -11.5129), "hidden": (192, 0.0)}    # channels, pad value (log(1e-5) for the mel)
 BANDS = 5                                                   # aperiodicity channels (hift.aperiodicity)
 
 
@@ -62,9 +63,21 @@ class Clips(Dataset):
     def __getitem__(self, i):
         d = torch.load(self.root / self.paths[i], map_location="cpu", weights_only=True)
         v = torch.load(self.voicing_root / self.paths[i], weights_only=True) if self.voicing_root else None
-        mel, (f0, voiced), wave = d[self.key].float(), frame_source(d["prosody"], v), d["wave"]
-        ap = torch.load(self.ap_root / self.paths[i], weights_only=True).float() if self.ap_root else None
+        (f0, voiced), wave = frame_source(d["prosody"], v), d["wave"].float()
         n = self.frames
+        if self.key == "mel100":
+            frames = len(f0)
+            if frames < n:
+                pad = n - frames
+                f0, voiced, wave = F.pad(f0, (0, pad)), F.pad(voiced, (0, pad)), F.pad(wave, (0, pad * HOP))
+                frames = n
+            s = random.randint(0, frames - n)
+            w = wave[s * HOP:(s + n) * HOP]
+            if len(w) < n * HOP:
+                w = F.pad(w, (0, n * HOP - len(w)))
+            return torch.empty(0), f0[s:s + n], voiced[s:s + n], w
+        mel = d[self.key].float()
+        ap = torch.load(self.ap_root / self.paths[i], weights_only=True).float() if self.ap_root else None
         if len(mel) < n:
             pad = n - len(mel)
             mel = F.pad(mel, (0, 0, 0, pad), value=INPUTS[self.key][1])
@@ -77,31 +90,54 @@ class Clips(Dataset):
 
 class LossMel(torch.nn.Module):
     """Log-magnitude mel of a wave, for the L1 loss (full band to 12 kHz)."""
-    def __init__(self):
+    def __init__(self, n_fft=1024, hop=HOP, n_mels=80):
         super().__init__()
-        self.register_buffer("basis", torch.from_numpy(librosa.filters.mel(sr=SR, n_fft=1024, n_mels=80)).float())
-        self.register_buffer("window", torch.hann_window(1024))
+        self.n_fft, self.hop = n_fft, hop
+        self.register_buffer("basis", torch.from_numpy(librosa.filters.mel(sr=SR, n_fft=n_fft, n_mels=n_mels)).float())
+        self.register_buffer("window", torch.hann_window(n_fft))
 
     def forward(self, y):
-        s = torch.stft(y, 1024, HOP, 1024, self.window, center=True, return_complex=True).abs()
+        s = torch.stft(y, self.n_fft, self.hop, self.n_fft, self.window, center=True, return_complex=True).abs()
         return torch.log(torch.clamp(self.basis @ s, min=1e-5))
+
+
+class MultiScaleMelLoss(torch.nn.Module):
+    """Multi-scale log-mel L1 loss (5 scales from 5.3 ms to 85 ms) for sharp speech edges, stops and harmonics."""
+    SCALES = ((128, 32, 20), (256, 64, 40), (512, 128, 80), (1024, 256, 120), (2048, 512, 160))
+
+    def __init__(self):
+        super().__init__()
+        self.mels = torch.nn.ModuleList(LossMel(n, h, m) for n, h, m in self.SCALES)
+
+    def forward(self, fake, real):
+        loss = 0.0
+        for mel in self.mels:
+            with torch.no_grad():
+                mt = mel(real)
+            loss = loss + F.l1_loss(mel(fake), mt)
+        return loss / len(self.mels)
 
 
 class WavLMLoss(torch.nn.Module):
     """L1 distance between the convolution feature maps of WavLM (frozen), each layer scaled by the target's mean size."""
     def __init__(self):
         super().__init__()
+        import torchaudio
         from transformers import WavLMModel
+        self.resample = torchaudio.transforms.Resample(SR, 16000)
         self.convs = WavLMModel.from_pretrained("microsoft/wavlm-base-plus").feature_extractor.eval()
         for q in self.convs.parameters():
             q.requires_grad_(False)
 
     def forward(self, fake, real):
-        import torchaudio
-        x, y = (torchaudio.functional.resample(w, SR, 16000) for w in (fake, real))
+        x = self.resample(fake)
+        with torch.no_grad():
+            y = self.resample(real)
         loss = 0.0
         for layer in self.convs.conv_layers:
-            x, y = layer(x[:, None] if x.dim() == 2 else x), layer(y[:, None] if y.dim() == 2 else y)
+            x = layer(x[:, None] if x.dim() == 2 else x)
+            with torch.no_grad():
+                y = layer(y[:, None] if y.dim() == 2 else y)
             loss = loss + F.l1_loss(x, y) / (y.abs().mean() + 1e-5)
         return loss / len(self.convs.conv_layers)
 
@@ -132,11 +168,47 @@ def main():
     p.add_argument("--save-every", type=int, default=2000)
     p.add_argument("--samples", type=Path, help="JSON list of texts: render these validation/test clips at each save")
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--multi-scale-mel", action="store_true", help="Use 5-scale log-mel L1 loss (128..2048)")
+    p.add_argument("--eval-render", type=Path, help="Render the 60 validation+test clips from last.pt into DIR and exit")
     a = p.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if dev.type == "cuda":
+        torch.set_float32_matmul_precision("high")
+        torch.backends.cudnn.benchmark = True
+    mel100_fn = Mel100().to(dev) if a.input == "mel100" else None
+    if a.eval_render:
+        c = torch.load(a.output / "last.pt", map_location=dev, weights_only=False)
+        inp_key = c.get("input", a.input)
+        h = config(c["channels"], c["resblock"], INPUTS[inp_key][0])
+        g = Generator(h).to(dev).eval()
+        g.load_state_dict(c["g"])
+        a.eval_render.mkdir(parents=True, exist_ok=True)
+        name = f"{a.output.name}-{c['step']}"
+        mel_eval = Mel100().to(dev) if inp_key == "mel100" else None
+        lmel_eval = LossMel().to(dev)
+        errors, i = [], 0
+        with torch.no_grad():
+            for split in ("validation", "test"):
+                for line in open(a.features / f"{split}.jsonl"):
+                    r = json.loads(line)
+                    d = torch.load(a.features / r["path"], map_location=dev, weights_only=True)
+                    f0, voiced = frame_source(d["prosody"])
+                    w = d["wave"].float()
+                    if inp_key == "mel100":
+                        m = mel_eval(w[None])[:, :, :len(f0)]
+                    else:
+                        m = d[inp_key].float().T[None]
+                    y = synthesize(g, m, f0[None], voiced[None])[0]
+                    k = min(len(y), len(w))
+                    errors.append(F.l1_loss(lmel_eval(y[None, :k]), lmel_eval(w[None, :k])).item())
+                    sf.write(a.eval_render / f"{i}-{name}.wav", y.clamp(-1, 1).cpu().numpy(), SR)
+                    i += 1
+        print(f"{name} mel error {np.mean(errors):.4f} ({i} clips)", flush=True)
+        return
     a.output.mkdir(parents=True, exist_ok=True)
     h = config(a.channels, a.resblock, INPUTS[a.input][0] + (BANDS if a.aperiodicity else 0))
-    g, mpd, mrd, lmel = Generator(h).to(dev), MultiPeriodDiscriminator().to(dev), MultiResSpecDiscriminator().to(dev), LossMel().to(dev)
+    g, mpd, mrd = Generator(h).to(dev), MultiPeriodDiscriminator().to(dev), MultiResSpecDiscriminator().to(dev)
+    lmel = MultiScaleMelLoss().to(dev) if a.multi_scale_mel else LossMel().to(dev)
     wavlm = WavLMLoss().to(dev) if a.wavlm_weight else None
     og = torch.optim.AdamW(g.parameters(), a.learning_rate, betas=(0.8, 0.99))
     od = torch.optim.AdamW([*mpd.parameters(), *mrd.parameters()], a.learning_rate, betas=(0.8, 0.99))
@@ -190,6 +262,7 @@ def main():
 
     loader = DataLoader(Clips(a.features, "train", a.frames, a.input, a.aperiodicity, a.voicing), batch_size=a.batch, shuffle=True, drop_last=True,
                         num_workers=a.workers, pin_memory=True, persistent_workers=a.workers > 0)
+    use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
     start, t0 = time.time(), time.time()
     while step < a.steps:
         for mel, f0, voiced, y in loader:
@@ -197,27 +270,34 @@ def main():
             for o in (og, od):
                 for q in o.param_groups:
                     q["lr"] = lr
-            mel, f0, voiced, y = mel.to(dev), f0.to(dev), voiced.to(dev), y.to(dev)
+            f0, voiced, y = f0.to(dev, non_blocking=True), voiced.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
+            if mel100_fn is not None:
+                with torch.no_grad():
+                    mel = mel100_fn(y)[:, :, :a.frames]
+            else:
+                mel = mel.to(dev, non_blocking=True)
             yg = synthesize(g, mel, f0, voiced)
             y1, yg1 = y[:, None], yg[:, None]
 
             od.zero_grad()
-            r, f, _, _ = mpd(y1, yg1.detach())
-            ld = discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
-            r, f, _, _ = mrd(y1, yg1.detach())
-            ld = ld + discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                r, f, _, _ = mpd(y1, yg1.detach())
+                ld = discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
+                r, f, _, _ = mrd(y1, yg1.detach())
+                ld = ld + discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
             ld.backward()
             od.step()
 
             og.zero_grad()
-            lm = F.l1_loss(lmel(yg), lmel(y))
+            lm = lmel(yg, y) if a.multi_scale_mel else F.l1_loss(lmel(yg), lmel(y))
             lg = 45 * lm
-            if wavlm is not None:
-                lw = wavlm(yg, y)
-                lg = lg + a.wavlm_weight * lw
-            for d in (mpd, mrd):
-                r, f, fr, fg = d(y1, yg1)
-                lg = lg + feature_loss(fr, fg) + generator_loss(f)[0] + generator_TPRLS_loss(r, f)
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                if wavlm is not None:
+                    lw = wavlm(yg, y)
+                    lg = lg + a.wavlm_weight * lw
+                for d in (mpd, mrd):
+                    r, f, fr, fg = d(y1, yg1)
+                    lg = lg + feature_loss(fr, fg) + generator_loss(f)[0] + generator_TPRLS_loss(r, f)
             lg.backward()
             og.step()
             step += 1

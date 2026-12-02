@@ -31,6 +31,24 @@ def aperiodicity(wave, prosody):
     return torch.where(prosody[:, 1:2] > 0.5, out, torch.zeros_like(out))
 
 
+def aperiodicity_batch(wave, f0, voiced):
+    """Batched GPU version: wave [B, samples], f0 [B, T] Hz, voiced [B, T] -> [B, 5, T] in -1 .. 0."""
+    B, frames = f0.shape
+    dev = wave.device
+    spec = torch.stft(wave, N, HOP, N, torch.hann_window(N, device=dev), return_complex=True).abs()[:, :, :frames] ** 2
+    freqs = torch.linspace(0, SR / 2, N // 2 + 1, device=dev)[None, :, None]
+    f0_ = f0[:, None, :].clamp(min=1.0)
+    phase = (freqs / f0_) % 1.0
+    between = (phase > 0.2) & (phase < 0.8)
+    out = torch.zeros(B, len(BANDS), frames, device=dev, dtype=wave.dtype)
+    for b, (lo, hi) in enumerate(BANDS):
+        band = (freqs >= lo) & (freqs < hi) & (freqs >= 0.5 * f0_)
+        total = (spec * band).sum(1) + 1e-10
+        share = (spec * (band & between)).sum(1) / total
+        out[:, b] = (10 * torch.log10(share.clamp(min=1e-3)) / 30).clamp(-1, 0)
+    return torch.where(voiced[:, None, :] > 0.5, out, torch.zeros_like(out))
+
+
 def main():
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")

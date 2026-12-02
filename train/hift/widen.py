@@ -44,9 +44,10 @@ def main():
     rng = random.Random(a.seed)
     torch.manual_seed(a.seed)
     c = torch.load(a.source, map_location="cpu", weights_only=False)
-    old = Generator(config(c["channels"], c["resblock"], 192))
+    in_ch = c["g"]["conv_pre.weight_v"].shape[1]
+    old = Generator(config(c["channels"], c["resblock"], in_ch))
     old.load_state_dict(c["g"])
-    new = Generator(config(a.channels, c["resblock"], 192))
+    new = Generator(config(a.channels, c["resblock"], in_ch))
     plain(old)
     plain(new)
     # Layers that keep their size (the source module, the STFT) take the old values as they are.
@@ -95,22 +96,22 @@ def main():
     copy(new.conv_post, old.conv_post, in_s=stages - 1)
 
     # Put the weight norm back (as built), then check the output against the narrow network.
-    wide = Generator(config(a.channels, c["resblock"], 192))
+    wide = Generator(config(a.channels, c["resblock"], in_ch))
     layers = [m for m in wide.modules() if hasattr(m, "weight_g")]
     plain(wide)
     wide.load_state_dict(new.state_dict())
     for m in layers:
         weight_norm(m)
-    ref = Generator(config(c["channels"], c["resblock"], 192))
+    ref = Generator(config(c["channels"], c["resblock"], in_ch))
     ref.load_state_dict(c["g"])
     with torch.no_grad():
-        x, f0 = torch.randn(1, 192, 40), torch.full((1, 40), 180.0)
+        x, f0 = torch.randn(1, in_ch, 40), torch.full((1, 40), 180.0)
         torch.manual_seed(1); ya = ref.eval()(x, f0)[0]
         torch.manual_seed(1); yb = wide.eval()(x, f0)[0]
     print(f"generator {sum(q.numel() for q in ref.parameters()) / 1e6:.2f} M -> {sum(q.numel() for q in wide.parameters()) / 1e6:.2f} M;"
           f" output change {((ya - yb).abs().mean() / ya.abs().mean()).item():.4f} (relative, from the noise on the copies)")
-    out = {"g": wide.state_dict(), "channels": a.channels, "resblock": c["resblock"], "input": "hidden", "step": 0}
-    for key in ("mpd", "mrd"):
+    out = {"g": wide.state_dict(), "channels": a.channels, "resblock": c["resblock"], "input": c.get("input", "hidden"), "step": 0}
+    for key in ("mpd", "mrd", "noise", "acoustic", "frames_state", "anchor", "student", "annotations"):
         if key in c:
             out[key] = c[key]
     torch.save(out, a.output)

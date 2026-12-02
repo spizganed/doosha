@@ -67,15 +67,18 @@ def load(run):
     return m.eval(), g.eval(), noise, c
 
 
-def export(run, output, opset=17, eq=None):
+def export(run, output, opset=17, eq=None, fp16_vocoder=False):
     m, g, noise, c = load(run)
+    if fp16_vocoder:
+        g.half_body()
     wrapper = ExportableHift(m, g, noise, eq).eval()
     axes = {"tokens": {1: "tokens"}, "stress": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     with torch.no_grad():
         torch.onnx.export(wrapper, example_inputs(), str(output), input_names=list(INPUTS), output_names=list(OUTPUTS),
                           dynamic_axes=axes, opset_version=opset, do_constant_folding=True, dynamo=False)
     meta = metadata(m, c["student"])
-    meta.update({"vocoder": "hift", "noise_head": noise is not None, "eq": eq is not None, "joint_step": c.get("step")})
+    meta.update({"vocoder": "hift", "noise_head": noise is not None, "eq": eq is not None,
+                 "fp16_vocoder": fp16_vocoder, "joint_step": c.get("step")})
     Path(output).with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
@@ -85,7 +88,8 @@ if __name__ == "__main__":
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--opset", type=int, default=17)
     p.add_argument("--eq", type=Path, help="json with hz_db: {Hz: dB}, a matched EQ as a FIR at the end (eqfile.py fits it)")
+    p.add_argument("--fp16-vocoder", action="store_true", help="export HiFT Conv/ConvTranspose body in native FP16 (faster on ARM64)")
     a = p.parse_args()
     a.output.parent.mkdir(parents=True, exist_ok=True)
-    export(a.run, a.output, a.opset, json.load(open(a.eq))["hz_db"] if a.eq else None)
+    export(a.run, a.output, a.opset, json.load(open(a.eq))["hz_db"] if a.eq else None, fp16_vocoder=a.fp16_vocoder)
     print(f"wrote {a.output} ({a.output.stat().st_size / 1e6:.1f} MB)")

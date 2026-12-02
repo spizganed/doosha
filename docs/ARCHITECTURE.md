@@ -1,45 +1,43 @@
 # Architecture
 
-Doosha makes speech in one voice. A text goes through a small student model (code that began as tiny-voca by Muhammed Nazeem, see `NOTICE`) and a neural vocoder (HiFTNet) to a 24 kHz waveform. The whole path is one ONNX graph that runs on a phone CPU.
+Doosha synthesizes 24 kHz English speech in one voice. A small student model (originally derived from tiny-voca, see `NOTICE`) and a HiFTNet neural vocoder compile into a single ONNX graph that runs on a phone CPU.
 
 ## Parts
 
 | Part | Where | Job |
 | --- | --- | --- |
-| Teacher | `clone.py`, `design.py` | Qwen3-TTS makes the synthetic speech of one designed voice. |
-| Data | `train/filter.py`, `train/data-v3.sh` | Whisper filter, then `src/doosha/prepare.py` prepares the features and aligns the phonemes. |
-| Student | `src/doosha/model.py` | Text encoder, flow-matching prosody, durations, two frame transformers. |
-| Vocoder | `train/hift/models.py` | HiFTNet generator: a sine source from the pitch, convolutions, an inverse STFT of 16 points made of convolutions (`train/hift/stft.py`). |
-| Noise head | `train/hift/joint.py` (`NoiseHead`) | Samples 5 aperiodicity bands for each frame, from the features and random noise. |
-| Joint fine-tune | `train/hift/joint.py` | The acoustic stack (and with `--train-frames` the frame level) of the student and the vocoder learn together with the vocoder losses. |
-| Export | `train/hift/export.py` | One ONNX graph: student frames, noise head, vocoder, optional matched EQ as an FIR filter. |
-| Phone bench | `bench/bench.py`, `bench/measure.py` | Speed, CPU cores and RAM on the phone. |
-| Measures | `train/ears.py`, `train/silence.py`, `train/patterns.py`, `train/quality.py`, `train/edgegap.py` | Listening measures against the teacher. |
-| Web site | `site/`, `scripts/build_site.sh`, `scripts/deploy_site.sh` | A page that runs the model in the browser (ONNX Runtime Web, the dizione front end in Pyodide, one thread), with audio samples. Published from the gh-pages branch, which also holds the model file. |
-| Compare page | `compare/server.py` | Blind A/B rounds for the user (`compare/make_round.py`). |
+| Teacher | `clone.py`, `design.py` | Generates synthetic training speech from one Qwen3-TTS voice. |
+| Data | `train/filter.py`, `train/data-v3.sh` | Filters with Whisper, extracts features, and aligns phonemes (`src/doosha/prepare.py`). |
+| Student | `src/doosha/model.py` | Text encoder, flow-matching durations/prosody, and frame prosody/acoustic transformers. |
+| Vocoder | `train/hift/models.py` | HiFTNet generator (`256` or `384` channels): sine source, convolutions, and convolutional 16-point iSTFT (`train/hift/stft.py`). |
+| Widening | `train/hift/widen.py` | Function-preserving Net2Net widening (`256 -> 384` channels) preserving noise head and student states. |
+| Noise head | `train/hift/joint.py` (`NoiseHead`) | Predicts 5 voiced aperiodicity bands per frame from acoustic features and noise (`train/hift/aperiodicity.py`). |
+| Joint fine-tune | `train/hift/joint.py` | Trains student acoustic/frame/encoder layers jointly with HiFTNet, multi-scale mel, WavLM, edge, band, and GAN losses; supports predicted voicing/F0 conditioning. |
+| Weight averaging | `train/average.py` | Averages generator, noise head, acoustic, frame, and encoder weights across late low-LR saves. |
+| Export | `train/hift/export.py` | Exports one ONNX graph: student, noise head, HiFTNet generator, and optional 255-tap matched EQ FIR. |
+| Runtimes & bench | `bench/bench.py`, `bench/measure.py`, `runtime/node/` | Python and Node.js ONNX Runtime inference and phone benchmarks (RT factor, latency, CPU cores, RAM). |
+| Evaluation | `train/full_eval.py`, `train/nisqa_eval.py`, `train/ears.py`, `train/silence.py`, `train/edgegap.py`, `train/patterns.py` | Studio objective battery: NISQA v2 (teacher-forced and real E2E TTS), DNSMOS P.835/P.808, PESQ-WB, STOI, MCD, WavLM-SV speaker similarity, and spectral/silence diagnostics. |
+| Experimental CFM | `train/doosha_cfm.py`, `train/hift/mel100.py` | Standalone text-to-100-band-mel OT-CFM prototype and BigVGAN-compatible 100-band mel extractor. |
+| Web & A/B compare | `site/`, `compare/server.py` | Browser demo (ONNX Runtime Web + Pyodide `dizione`) and blind A/B listening rounds. |
 
 ## Flows
 
-Synthesis (the ONNX graph):
-1. Phonemes and stress go through the encoder. A flow samples the durations and the token prosody.
-2. Tokens expand to frames. The prosody stack predicts pitch, voicing and energy. The acoustic stack makes 192 features for each frame.
-3. The noise head adds 5 aperiodicity channels (voiced frames only).
-4. The generator gets the features, the pitch and the voicing. Its sine source and the features give the magnitude and phase of an STFT with a hop of 4 samples. The inverse STFT gives the waveform (256 samples for each frame).
-5. The matched EQ filter (255 taps) gives the last tilt.
+Synthesis (single ONNX graph):
+1. Phonemes and stress pass through the text encoder; the flow head samples durations and token prosody.
+2. Tokens expand to frames; the prosody stack predicts pitch, voicing, and energy; the acoustic stack outputs 192 features per frame.
+3. `NoiseHead` appends 5 voiced aperiodicity channels (197 channels total).
+4. HiFTNet (`384` channels in `doosha-wide384-studio-eq`) combines the features, pitch, and voicing into STFT magnitude/phase (hop 4) and runs convolutional iSTFT to 24 kHz audio (256 samples/frame).
+5. The 255-tap matched EQ FIR applies the final spectral tilt.
 
-Training of the vocoder:
-1. `train/gta.py` runs the student with the recorded durations and writes its frame features next to the recording (`features-gta`).
-2. `python -m hift.train` trains the vocoder on them (mel, GAN, feature matching, WavLM losses).
-3. `python -m hift.joint` continues with the acoustic stack of the student trainable. `train/average.py` averages saves for the best model.
+Vocoder & joint training:
+1. `train/gta.py` extracts ground-truth-aligned student features (`features-gta`).
+2. `python -m hift.train` trains HiFTNet on `features-gta` with multi-scale mel, GAN, feature-matching, and WavLM losses.
+3. `python -m hift.widen` expands the generator from 256 to 384 channels without changing its output.
+4. `python -m hift.joint` trains the vocoder, noise head, and student together (with `--pred-voicing-prob 0.5 --pred-f0-prob 0.5` to match inference), followed by a low-LR polish and `train/average.py`.
 
 ## Why it is built this way
 
-- The vocoder takes the student features, not a mel: the features carry what the student can predict, and the vocoder learns to read them. The student's own Vocos head had a buzz in breaths.
-- The STFT is made of convolutions so that ONNX can export it. The DC and Nyquist phase use one convention (+pi for a negative real part): onnxruntime and PyTorch otherwise give -pi and +pi, and the vocoder reads the phase as it is.
-- `ExportableHift` only replaces the waveform head of the `Exportable` of `src/doosha/export.py`, so the inputs and outputs are the same as the other models and the phone code needs no change.
-- Measures decide first, the user's ear second. A new model must win NISQA with no worse breath level, mel or s/t level (`train/AUDIT.md`).
-
-## What the tests showed (details in `train/AUDIT.md`)
-
-- A flow-matching mel decoder on the student features (`train/cfm.py`) did not close the stop and floor gaps, so the gaps are not from regression averaging in the acoustic stack.
-- The floor gap of the models is in the frame next to speech (edges), not in the deep floor. Loss weights on those frames trade it for breath level.
+- Conditioning HiFTNet on student hidden features (not mels) preserves fine acoustic detail and removes the Vocos breath buzz.
+- Convolutional STFT/iSTFT with a fixed `+pi` DC/Nyquist phase convention keeps ONNX Runtime output identical to PyTorch.
+- Training with 50 % student-predicted voicing and F0 (`--pred-voicing-prob`, `--pred-f0-prob`) closes the gap between teacher-forced evaluation and real end-to-end TTS (`4.238` TF vs `4.214` E2E).
+- `ExportableHift` keeps the same 6 inputs and 2 outputs as `src/doosha/export.py`, so Python, Node, and browser runtimes swap models without code changes.

@@ -358,6 +358,14 @@ class Generator(torch.nn.Module):
         self.conv_post.apply(init_weights)
         self.reflection_pad = torch.nn.ReflectionPad1d((1, 0))
         self.stft = ConvSTFT(filter_length=h.gen_istft_n_fft, hop_length=h.gen_istft_hop_size, win_length=h.gen_istft_n_fft)
+        self.fp16_body = False
+
+    def half_body(self):
+        """Run the Conv/ConvTranspose body in native FP16 while keeping SineGen and STFT in FP32."""
+        for m in (self.conv_pre, self.noise_convs, self.noise_res, self.ups, self.resblocks, self.conv_post):
+            m.half()
+        self.fp16_body = True
+        return self
 
     def forward(self, x, f0, voiced=None):
         # f0: (batch, frames) in Hz (from the features or the acoustic model).
@@ -373,6 +381,8 @@ class Generator(torch.nn.Module):
         har_source = har_source.transpose(1, 2).squeeze(1)
         har_spec, har_phase = self.stft.transform(har_source)
         har = torch.cat([har_spec, har_phase], dim=1)
+        if self.fp16_body:
+            x, har = x.half(), har.half()
         
         x = self.conv_pre(x)
         for i in range(self.num_upsamples):
@@ -394,6 +404,8 @@ class Generator(torch.nn.Module):
             x = xs / self.num_kernels
         x = F.leaky_relu(x)
         x = self.conv_post(x)
+        if self.fp16_body:
+            x = x.float()
         spec = torch.exp(x[:,:self.post_n_fft // 2 + 1, :])
         phase = torch.sin(x[:, self.post_n_fft // 2 + 1:, :])
 

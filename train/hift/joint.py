@@ -59,8 +59,8 @@ from doosha.text import PUNCTUATION, SYMBOL_TO_ID
 from gta import prosody_frames
 from .models import (Generator, MultiPeriodDiscriminator, MultiResSpecDiscriminator, discriminator_loss,
                      discriminator_TPRLS_loss, feature_loss, generator_loss, generator_TPRLS_loss)
-from .aperiodicity import aperiodicity
-from .train import BANDS, HOP, SR, LossMel, WavLMLoss, config, frame_source, synthesize
+from .aperiodicity import aperiodicity_batch
+from .train import BANDS, HOP, SR, LossMel, MultiScaleMelLoss, WavLMLoss, config, frame_source, synthesize
 
 NOISE = 8                                               # random channels of the noise head
 
@@ -179,8 +179,9 @@ class GtaClips(AnnotatedDataset):
         d = torch.load(self.gta / Path(row["path"]).name, map_location="cpu", weights_only=True)
         wave = d["wave"].float()
         frames = len(d["prosody"])
-        rms = librosa.feature.rms(y=wave.numpy(), frame_length=c.n_fft, hop_length=c.hop, center=True, pad_mode="constant")[0, :frames]
-        energy = (torch.from_numpy(np.log(np.maximum(rms, 1e-5))).float() - c.energy_mean) / c.energy_scale
+        pad = c.n_fft // 2
+        rms = F.pad(wave, (pad, pad)).unfold(0, c.n_fft, c.hop)[:frames].pow(2).mean(-1).sqrt()
+        energy = (torch.log(rms.clamp(min=1e-5)) - c.energy_mean) / c.energy_scale
         durations = list(row["durations"])
         durations[0] -= self._lead_in_cut(row)
         assert sum(durations) == frames, row["id"]
@@ -220,6 +221,8 @@ def focus_frames(b):
 
 
 FRAME_PARTS = ("frame_position.", "frame_voices.", "prosody_stack.", "prosody_projection.", "acoustic_stack.")
+ENCODER_PARTS = ("tokens.", "stress.", "encoder.", "token_prosody_projection.")
+ALL_STUDENT_PARTS = FRAME_PARTS + ENCODER_PARTS
 
 
 def student_features(m, b, oracle=False, frames=False):
@@ -238,18 +241,26 @@ def student_features(m, b, oracle=False, frames=False):
     return m.decode(prosody_hidden, condition, frame_mask), lengths
 
 
-def crops(acoustic, b, lengths, frames):
+def crops(acoustic, b, lengths, frames, pred_voicing=None, pred_voicing_prob=0.0, pred_f0=None, pred_f0_prob=0.0):
     """Random windows of `frames` frames: features [B, 192, F], f0 and voicing [B, F], wave [B, F * HOP]."""
     short = frames - acoustic.shape[1]
     if short > 0:                                       # every clip of the batch is shorter than one window
         acoustic = F.pad(acoustic, (0, 0, 0, short))
         b = {**b, "prosody": F.pad(b["prosody"], (0, 0, 0, short)), "wave": F.pad(b["wave"], (0, short * HOP)),
              **({"focus": F.pad(b["focus"], (0, short))} if "focus" in b else {})}
+        if pred_voicing is not None:
+            pred_voicing = F.pad(pred_voicing, (0, short))
+        if pred_f0 is not None:
+            pred_f0 = F.pad(pred_f0, (0, short), value=200.0)
     x, f0, voiced, y, focus = [], [], [], [], []
     for k in range(len(lengths)):
         n = int(lengths[k])
         s = random.randint(0, max(0, n - frames))
         f, v = frame_source(b["prosody"][k, s:s + frames])
+        if pred_voicing is not None and pred_voicing_prob > 0 and random.random() < pred_voicing_prob:
+            v = pred_voicing[k, s:s + frames]
+        if pred_f0 is not None and pred_f0_prob > 0 and random.random() < pred_f0_prob:
+            f = pred_f0[k, s:s + frames]
         x.append(acoustic[k, s:s + frames]); f0.append(f); voiced.append(v)
         y.append(b["wave"][k, s * HOP:(s + frames) * HOP])
         if "focus" in b:
@@ -330,9 +341,20 @@ def main():
     p.add_argument("--edge-weight", type=float, default=0.0, help="weight of the level loss on the quiet frames next to speech (0: off)")
     p.add_argument("--quiet-weight", type=float, default=0.0, help="weight of the quiet frame level loss (0: off)")
     p.add_argument("--train-frames", action="store_true", help="train the frame level of the student too")
+    p.add_argument("--train-encoder", action="store_true", help="train the token encoder too (with anchor to keep durations/flow calibrated)")
+    p.add_argument("--encoder-lr", type=float, default=5e-6, help="learning rate for token encoder when --train-encoder is set")
     p.add_argument("--anchor-weight", type=float, default=10.0, help="--train-frames: weight of the prosody anchor")
+    p.add_argument("--multi-scale-mel", action="store_true", help="use 5-scale log-mel L1 loss (128..2048) instead of single 1024-fft mel")
+    p.add_argument("--pred-voicing-prob", type=float, default=0.0, help="probability per clip of driving HiFT with predicted soft voicing")
+    p.add_argument("--pred-f0-prob", type=float, default=0.0, help="probability per clip of driving HiFT with student-predicted F0")
+    p.add_argument("--reset-step", action="store_true", help="reset step counter to 0 when starting from a checkpoint")
     a = p.parse_args()
+    if a.train_encoder:
+        a.train_frames = True
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if dev.type == "cuda":
+        torch.set_float32_matmul_precision("high")
+        torch.backends.cudnn.benchmark = True
     if a.render:
         return render(a, dev)
     a.output.mkdir(parents=True, exist_ok=True)
@@ -344,8 +366,9 @@ def main():
     m = load_model(student, dev)
     for q in m.parameters():
         q.requires_grad_(False)
-    trained = [q for k, q in m.named_parameters() if k.startswith(FRAME_PARTS if a.train_frames else ("acoustic_stack.",))]
-    for q in trained:
+    frame_params = [q for k, q in m.named_parameters() if k.startswith(FRAME_PARTS if a.train_frames else ("acoustic_stack.",))]
+    enc_params = [q for k, q in m.named_parameters() if k.startswith(ENCODER_PARTS)] if a.train_encoder else []
+    for q in frame_params + enc_params:
         q.requires_grad_(True)
     m.eval()                                            # no dropout: the features stay as at synthesis
     anchor = None
@@ -355,11 +378,15 @@ def main():
     g = Generator(config(c["channels"], c["resblock"], 192 + (BANDS if use_noise else 0))).to(dev)
     noise = NoiseHead().to(dev) if use_noise else None
     on = torch.optim.AdamW(noise.parameters(), a.noise_learning_rate, betas=(0.8, 0.99)) if noise else None
-    mpd, mrd, lmel = MultiPeriodDiscriminator().to(dev), MultiResSpecDiscriminator().to(dev), LossMel().to(dev)
+    mpd, mrd = MultiPeriodDiscriminator().to(dev), MultiResSpecDiscriminator().to(dev)
+    lmel = MultiScaleMelLoss().to(dev) if a.multi_scale_mel else LossMel().to(dev)
     wavlm = WavLMLoss().to(dev) if a.wavlm_weight else None
     og = torch.optim.AdamW(g.parameters(), a.learning_rate, betas=(0.8, 0.99))
     od = torch.optim.AdamW([*mpd.parameters(), *mrd.parameters()], a.learning_rate, betas=(0.8, 0.99))
-    os_ = torch.optim.AdamW(trained, a.student_learning_rate, betas=(0.8, 0.99))
+    student_groups = [{"params": frame_params, "lr": a.student_learning_rate, "base_lr": a.student_learning_rate}]
+    if enc_params:
+        student_groups.append({"params": enc_params, "lr": a.encoder_lr, "base_lr": a.encoder_lr})
+    os_ = torch.optim.AdamW(student_groups, betas=(0.8, 0.99))
     g.load_state_dict(widen_input(c["g"], 192 + (BANDS if use_noise else 0)))
     mpd.load_state_dict(c["mpd"]); mrd.load_state_dict(c["mrd"])
     if "acoustic" in c:
@@ -372,69 +399,106 @@ def main():
             anchor.load_state_dict(c["anchor"], strict=False)
     step = 0
     if last.exists():
-        og.load_state_dict(c["og"]); od.load_state_dict(c["od"])
-        if ("frames_state" in c) == a.train_frames:     # the same trained parameters as the saved optimizer
+        if "og" in c:
+            og.load_state_dict(c["og"])
+        if "od" in c:
+            od.load_state_dict(c["od"])
+        if "os" in c and ("frames_state" in c) == a.train_frames and len(c["os"]["param_groups"]) == len(os_.param_groups):
             os_.load_state_dict(c["os"])
-        if noise:
-            noise.load_state_dict(c["noise"]); on.load_state_dict(c["on"])
-        step = c["step"]
+            for grp, base in zip(os_.param_groups, [a.student_learning_rate, a.encoder_lr]):
+                grp["base_lr"] = base
+        if noise and "noise" in c:
+            noise.load_state_dict(c["noise"])
+        if noise and "on" in c:
+            on.load_state_dict(c["on"])
+        step = 0 if a.reset_step else c.get("step", 0)
         print("resumed at step", step, flush=True)
     channels, resblock = c["channels"], c["resblock"]
     del c
     json.dump({k: str(v) for k, v in vars(a).items()}, open(a.output / "recipe.json", "w"), indent=1)
 
     data = clips(a.annotations, "train", m.config, a.features_gta)
-    # The next batch loads in a thread while the GPU works on this one (reading and the energy cost about 1 s).
+    # Length-bucketed sampling cuts transformer padding waste ~2x on full-utterance student passes.
+    order = sorted(range(len(data)), key=lambda i: data.lengths[i])
+    bucket = min(len(order), a.batch * 8)
+    def sample_indices():
+        s = random.randint(0, max(0, len(order) - bucket))
+        return random.sample(order[s:s + bucket], a.batch)
     from concurrent.futures import ThreadPoolExecutor
-    pool = ThreadPoolExecutor(1)
-    load = lambda: [data[i] for i in random.sample(range(len(data)), a.batch)]
-    pending = pool.submit(load)
+    pool = ThreadPoolExecutor(4)
+    load = lambda: list(pool.map(data.__getitem__, sample_indices()))
+    prefetch_pool = ThreadPoolExecutor(1)
+    pending = prefetch_pool.submit(load)
+    use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
     start, t0 = time.time(), time.time()
     while True:
         lr = 0.5 ** (step / a.lr_half_life)
-        for o, base in ((og, a.learning_rate), (od, a.learning_rate), (os_, a.student_learning_rate),
-                        (on, a.noise_learning_rate)):
+        for o, base in ((og, a.learning_rate), (od, a.learning_rate), (on, a.noise_learning_rate)):
             for q in (o.param_groups if o else ()):
                 q["lr"] = base * lr
-        items, pending = pending.result(), pool.submit(load)
+        for q in os_.param_groups:
+            q["lr"] = q["base_lr"] * lr
+        items, pending = pending.result(), prefetch_pool.submit(load)
         b = collate(items, dev)
-        if a.train_frames:
-            acoustic, lengths, prediction, frame_mask = student_features(m, b, frames=True)
-            with torch.no_grad():
-                _, reference, _, _ = prosody_frames(anchor, b)
-            la = ((prediction - reference).abs() * frame_mask[..., None]).sum() / (frame_mask.sum() * 3)
-        else:
-            acoustic, lengths = student_features(m, b)
+        pred_v, pred_f0 = None, None
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            if a.train_frames:
+                acoustic, lengths, prediction, frame_mask = student_features(m, b, frames=True)
+                if a.pred_voicing_prob > 0:
+                    pred_v = torch.sigmoid(prediction[..., 1].detach().float()) * frame_mask
+                if a.pred_f0_prob > 0:
+                    pred_f0 = m.frequency(prediction[..., 0].detach().float())
+                with torch.no_grad():
+                    _, reference, _, _ = prosody_frames(anchor, b)
+                la = ((prediction.float() - reference.float()).abs() * frame_mask[..., None]).sum() / (frame_mask.sum() * 3)
+                if a.train_encoder:
+                    enc_h, enc_m = m.encode(b["tokens"], b["stress"], b["token_lengths"], b["speakers"])
+                    with torch.no_grad():
+                        ref_h, _ = anchor.encode(b["tokens"], b["stress"], b["token_lengths"], b["speakers"])
+                    la = la + 0.2 * ((enc_h.float() - ref_h.float()).abs() * enc_m[..., None]).sum() / (enc_m.sum() * enc_h.shape[-1])
+            else:
+                acoustic, lengths = student_features(m, b)
+        acoustic = acoustic.float()
         if a.focus_weight:
-            x, f0, voiced, y, focus = crops(acoustic, {**b, "focus": focus_frames(b)}, lengths, a.frames)
+            x, f0, voiced, y, focus = crops(acoustic, {**b, "focus": focus_frames(b)}, lengths, a.frames, pred_v, a.pred_voicing_prob, pred_f0, a.pred_f0_prob)
         else:
-            x, f0, voiced, y = crops(acoustic, b, lengths, a.frames)
+            x, f0, voiced, y = crops(acoustic, b, lengths, a.frames, pred_v, a.pred_voicing_prob, pred_f0, a.pred_f0_prob)
         if noise is not None:
             ap = noise(x, voiced)
             with torch.no_grad():
-                target = torch.stack([aperiodicity(y[k].float(), torch.stack((torch.log(f0[k] / 200), voiced[k]), -1))
-                                      for k in range(len(y))]).transpose(1, 2)
+                target = aperiodicity_batch(y.float(), f0, voiced)
             x = torch.cat([x, ap], 1)
         yg = synthesize(g, x, f0, voiced)
         y1, yg1 = y[:, None], yg[:, None]
 
         od.zero_grad()
-        r, f, _, _ = mpd(y1, yg1.detach())
-        ld = discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
-        r, f, _, _ = mrd(y1, yg1.detach())
-        ld = ld + discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            r, f, _, _ = mpd(y1, yg1.detach())
+            ld = discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
+            r, f, _, _ = mrd(y1, yg1.detach())
+            ld = ld + discriminator_loss(r, f)[0] + discriminator_TPRLS_loss(r, f)
         ld.backward()
         od.step()
 
         og.zero_grad(); os_.zero_grad()
-        mg, mt = lmel(yg), lmel(y)
-        lm = F.l1_loss(mg, mt)
-        lg = 45 * lm
-        if a.focus_weight:
-            mask = F.pad(focus, (0, max(0, mg.shape[2] - focus.shape[1])))[:, :mg.shape[2]]   # the STFT has one more frame
-            per_frame = (mg - mt).abs().mean(1)
-            lf = per_frame[mask].mean() if mask.any() else per_frame.sum() * 0
-            lg = lg + 45 * a.focus_weight * lf
+        if a.multi_scale_mel:
+            lm = lmel(yg, y)
+            lg = 45 * lm
+            if a.focus_weight:
+                mg, mt = lmel.mels[3](yg), lmel.mels[3](y)
+                mask = F.pad(focus, (0, max(0, mg.shape[2] - focus.shape[1])))[:, :mg.shape[2]]
+                per_frame = (mg - mt).abs().mean(1)
+                lf = per_frame[mask].mean() if mask.any() else per_frame.sum() * 0
+                lg = lg + 45 * a.focus_weight * lf
+        else:
+            mg, mt = lmel(yg), lmel(y)
+            lm = F.l1_loss(mg, mt)
+            lg = 45 * lm
+            if a.focus_weight:
+                mask = F.pad(focus, (0, max(0, mg.shape[2] - focus.shape[1])))[:, :mg.shape[2]]   # the STFT has one more frame
+                per_frame = (mg - mt).abs().mean(1)
+                lf = per_frame[mask].mean() if mask.any() else per_frame.sum() * 0
+                lg = lg + 45 * a.focus_weight * lf
         if a.train_frames:
             lg = lg + a.anchor_weight * la
         if noise is not None:
@@ -450,12 +514,13 @@ def main():
         if a.band_weight:
             lb = band_loss(yg, y)
             lg = lg + a.band_weight * lb
-        if wavlm is not None:
-            lw = wavlm(yg, y)
-            lg = lg + a.wavlm_weight * lw
-        for d in (mpd, mrd):
-            r, f, fr, fg = d(y1, yg1)
-            lg = lg + feature_loss(fr, fg) + generator_loss(f)[0] + generator_TPRLS_loss(r, f)
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            if wavlm is not None:
+                lw = wavlm(yg, y)
+                lg = lg + a.wavlm_weight * lw
+            for d in (mpd, mrd):
+                r, f, fr, fg = d(y1, yg1)
+                lg = lg + feature_loss(fr, fg) + generator_loss(f)[0] + generator_TPRLS_loss(r, f)
         lg.backward()
         og.step(); os_.step()
         if on:
@@ -475,13 +540,14 @@ def main():
             t0 = time.time()
         done = step >= a.steps or time.time() - start > a.max_seconds
         if step % a.save_every == 0 or done:
+            save_parts = ALL_STUDENT_PARTS if a.train_encoder else FRAME_PARTS
             torch.save({"g": g.state_dict(), "mpd": mpd.state_dict(), "mrd": mrd.state_dict(), "og": og.state_dict(),
                         "od": od.state_dict(), "os": os_.state_dict(), "acoustic": m.acoustic_stack.state_dict(),
                         "step": step, "channels": channels, "resblock": resblock, "student": str(student),
                         "annotations": str(a.annotations),
                         **({"noise": noise.state_dict(), "on": on.state_dict()} if noise else {}),
-                        **({"frames_state": {k: v for k, v in m.state_dict().items() if k.startswith(FRAME_PARTS)},
-                            "anchor": {k: v for k, v in anchor.state_dict().items() if k.startswith(FRAME_PARTS)}}
+                        **({"frames_state": {k: v for k, v in m.state_dict().items() if k.startswith(save_parts)},
+                            "anchor": {k: v for k, v in anchor.state_dict().items() if k.startswith(save_parts)}}
                            if a.train_frames else {})}, a.output / "last.tmp")
             (a.output / "last.tmp").replace(last)
             torch.save({"g": g.state_dict(), "step": step, "channels": channels, "resblock": resblock, "input": "hidden",
