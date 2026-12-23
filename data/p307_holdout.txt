@@ -1,0 +1,25 @@
+p307_137	sibilant	The ethos of the school was outstanding.
+p307_332	sibilant	I am not obsessed with sex.
+p307_059	sibilant	It's the best of both worlds.
+p307_179	sibilant	There was a fossil on screen.
+p307_091	sibilant	People love to see this stuff.
+p307_178	sibilant	The big issue for us is the review.
+p307_232	sibilant	That's the key issue isn't it?
+p307_416	sibilant	So now this series has had its day.
+p307_003	sibilant	Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob.
+p307_038	sibilant	That respect is missing in the Netherlands.
+p307_176	sibilant	That will be the sweetness.
+p307_209	sibilant	The prognosis is excellent.
+p307_023	breathy	If the red of the second bow falls upon the green of the first, the result is to give a bow with an abnormally wide yellow band, since red and green light when mixed form yellow.
+p307_021	breathy	The difference in the rainbow depends considerably upon the size of the drops, and the width of the colored band increases as the size of the drops increases.
+p307_082	breathy	However, within those figures, income from overseas visitors increased.
+p307_022	breathy	The actual primary rainbow observed is said to be the effect of super-imposition of a number of bows.
+p307_005	breathy	She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.
+p307_019	breathy	Since then physicists have found that it is not reflection, but refraction by the raindrops which causes the rainbows.
+p307_136	random	I would ask the fans to be patient.
+p307_328	random	He is young but not too young.
+p307_303	random	Either group is living in fantasy land.
+p307_077	random	Their one weakness was running between the wickets.
+p307_211	random	But he just carried on anyway.
+p307_335	random	There was no let-up for the minnows.
+p307_267	random	I do not own the vessel in question.

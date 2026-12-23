@@ -21,5 +21,20 @@ def index(out):
     json.dump(spk, open(out, "w"))
     print(len(spk), "speakers;", sum(d["hours"] >= 3 for d in spk.values()), "with >= 3 h", file=sys.stderr)
 
+def chapters(scores, out, f0_lo="170", f0_hi="265"):
+    """Keep every chapter (url, bandwidth, utterance offsets) for readers whose scored median F0 is in range."""
+    keep = {r["spk"] for r in map(json.loads, open(scores)) if f0_lo and float(f0_lo) <= r.get("f0_med", 0) <= float(f0_hi)}
+    n = 0
+    with open(out, "w") as f:
+        for line in sys.stdin:
+            c = json.loads(line)
+            s = c["chapter_filepath"].split("/", 1)[0]
+            if s in keep:
+                f.write(json.dumps({"spk": s, "url": c["url"], "bw": c["bandwidth"], "dur": c["duration"],
+                                    "utts": [(u["offset"], u["duration"]) for u in c["utterances"]]}) + "\n")
+                n += 1
+    print(n, "chapters for", len(keep), "readers", file=sys.stderr)
+
+
 if __name__ == "__main__":
-    {"index": index}[sys.argv[1]](*sys.argv[2:])
+    {"index": index, "chapters": chapters}[sys.argv[1]](*sys.argv[2:])
