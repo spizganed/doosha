@@ -3,7 +3,8 @@
 usage: eval_decoder48.py ENC_DIR HOLDOUT_TXT CKPT [CKPT ...]   (CKPT "mimi" = stock Pocket 18m Mimi decoder, 24 kHz)
 HOLDOUT_TXT lines: id <TAB> category [<TAB> text]. Scores are printed for all clips and per category.
 Prints one line per checkpoint: spectral convergence, log-magnitude, mel, phase, >12 kHz log-mag L1,\nhop-rate buzz vs the target (dB; 0 = as clean as the target), F0 error (median |cents| over frames voiced in
-both, pYIN), voiced/unvoiced mismatch rate, and wideband PESQ (16 kHz). Needs librosa and pesq.
+both, pYIN), voiced/unvoiced mismatch rate, wideband PESQ (16 kHz), and flutter (4-25 Hz level error in steady
+voiced parts, dB RMS; heard as wobble). Needs librosa and pesq.
 """
 import json, sys, os
 import numpy as np, torch
@@ -39,6 +40,19 @@ def pitch_pesq(y, t):
     both = vy & vt
     cents = np.median(np.abs(1200 * np.log2(fy[both] / ft[both]))) if both.any() else np.nan
     return cents, float(np.mean(vy != vt)), pesq(16000, t16, y16, "wb")
+
+
+def flutter_db(y, t, sr=48000):
+    """RMS of the 4-25 Hz part of the level difference (dB) to the target, over voiced frames with steady pitch."""
+    import librosa
+    from scipy.signal import butter, resample_poly, sosfiltfilt
+    band, slow, w = butter(4, [80, 8000], "bandpass", fs=sr, output="sos"), butter(2, [4, 25], "bandpass", fs=200, output="sos"), np.hanning(960)
+    env = lambda x: 10 * np.log10(np.convolve(sosfiltfilt(band, x) ** 2, w / w.sum(), "same")[120::240] + 1e-9)  # 5 ms hop
+    ey, et = env(y), env(t)
+    f0 = librosa.yin(resample_poly(y, 1, 3).astype(np.float32), fmin=120, fmax=450, sr=16000, frame_length=640, hop_length=80)[: len(ey)]
+    ok = (ey > ey.max() - 25) & (np.abs(np.gradient(1200 * np.log2(f0))) < 40)
+    ok = np.convolve(ok, np.ones(21), "same") >= 21  # steady for 100 ms
+    return float(np.sqrt(np.mean(sosfiltfilt(slow, ey - et)[ok] ** 2))) if ok.any() else np.nan
 
 
 class MimiRef:
@@ -79,13 +93,14 @@ def main(enc, holdout, *ckpts):
                 b100, b200 = buzz_db(y[0].numpy(), t[0].numpy())
                 cents, vuv, pq = pitch_pesq(y[0].numpy(), t[0].numpy())
                 per.setdefault(cat, []).append([float(sc), float(lm), float(torch.nn.functional.l1_loss(mel(y), mel(t))),
-                                                float(phase_loss(ph, t)), float(hf_logmag(y, t)), b100, b200, cents, vuv, pq])
+                                                float(phase_loss(ph, t)), float(hf_logmag(y, t)), b100, b200, cents, vuv, pq,
+                                                flutter_db(y[0].numpy(), t[0].numpy())])
         groups = {"ALL": [v for vs in per.values() for v in vs], **per}
         for g, vs in groups.items():
             a = np.nanmean(vs, 0)
             print(f"{os.path.basename(ck):16s} {g:9s} sc {a[0]:.4f} logmag {a[1]:.4f} mel {a[2]:.4f} phase {a[3]:.4f} "
                   f"hf>12k {a[4]:.4f} buzz100 {a[5]:+.1f}dB buzz200 {a[6]:+.1f}dB "
-                  f"f0 {a[7]:.1f}c vuv {a[8]:.3f} pesq {a[9]:.2f}", flush=True)
+                  f"f0 {a[7]:.1f}c vuv {a[8]:.3f} pesq {a[9]:.2f} flutter {a[10]:.2f}dB", flush=True)
 
 
 if __name__ == "__main__":
