@@ -39,8 +39,11 @@ os.makedirs("/content/runs/pre_v6", exist_ok=True)  # baselines: pre_v4 and Mimi
 subprocess.Popen(f"python model/eval_decoder48.py /content/enc_vctk data/vctk_val.txt {init} mimi >> /content/runs/pre_v6/val.log 2>&1",
                  shell=True, cwd="/content/doosha", env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "OMP_NUM_THREADS": "2"})
 
-sh(f"python model/train_decoder48.py --data /content/enc_vctk --exclude-spk {','.join(VAL_SPK)} --gan "
-   f"--init {init} --hier --mpd24 --lowband 4.5,30 --warmup-steps 1000 --warm-train ctx,ups,stages "
-   f"--out /content/runs/pre_v6 --steps {STEPS} --lr 2e-4 --batch 16 --seg 16 --ckpt-every 2000 "
+TRAIN = (f"python model/train_decoder48.py --data /content/enc_vctk --exclude-spk {','.join(VAL_SPK)} --gan "
+         f"--init {init} --hier --mpd24 --lowband 4.5,30 --warm-train ctx,ups,stages --lr 2e-4 --batch 16 --seg 16 ")
+# preflight: 98 GAN steps on this GPU (bf16, unfreeze, dL/dy log, real s/it); a crash or NaN stops here, not at step 1000
+sh(TRAIN + "--warmup-steps 2 --steps 100 --out /content/runs/preflight > /content/preflight.log 2>&1; r=$?; "
+   "cat /content/preflight.log; [ $r = 0 ] && ! grep -Eiqw 'nan|inf' /content/preflight.log")
+sh(TRAIN + f"--warmup-steps 1000 --steps {STEPS} --out /content/runs/pre_v6 --ckpt-every 2000 "
    f"--val data/vctk_val.txt --hf-repo {REPO}")
 LOG.write("V6 DONE\n")
