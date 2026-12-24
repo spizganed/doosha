@@ -124,9 +124,10 @@ def main():
         assert not unexpected, unexpected
         if missing: print("new (not in checkpoint):", sorted({k.split(".")[0] for k in missing}), flush=True)
         if disc and "disc" in ck:  # keep trained discriminators (in last.pt) across pretrain -> fine-tune
-            try:
+            shapes = lambda sd: {k: v.shape for k, v in sd.items()}  # compare first: a failed load_state_dict still copies what fits
+            if shapes(ck["disc"]) == shapes(disc.state_dict()):
                 disc.load_state_dict(ck["disc"]); print("discriminators loaded from", src, flush=True)
-            except RuntimeError:
+            else:
                 ck.pop("dopt", None); print("discriminators: fresh (layout changed)", flush=True)
         if a.resume:
             step = ck["step"]
@@ -138,27 +139,31 @@ def main():
     rng = np.random.default_rng(step)
     warm, t0, logs = 1000, time.time(), {}
     while step < a.steps:
-        lr = a.lr * min(1, (step + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(step, a.steps) / a.steps))
+        warm_in = step < a.warmup_steps
+        ramp = step + 1 - (0 if warm_in else a.warmup_steps)  # ramp again when the trunk unfreezes and the GAN starts
+        lr = a.lr * min(1, ramp / warm) * 0.5 * (1 + math.cos(math.pi * min(step, a.steps) / a.steps))
         for g in opt.param_groups: g["lr"] = lr
         z, t = (x.to(dev) for x in data.batch(a.batch, rng))
-        warm_in = step < a.warmup_steps
         for n_, p_ in model.named_parameters():
             p_.requires_grad_(not warm_in or n_.split(".")[0] in a.warm_train.split(","))
         y, ph = model(z)
         ml = torch.nn.functional.l1_loss(mel(y), mel(t))
         if warm_in:
-            loss, parts = ml, {"mel": ml}
+            loss, parts = 45 * ml, {"mel": ml}  # same scale as in the GAN phase (Adam state)
         elif disc:  # Vocos-style: no direct phase or per-bin spectral targets; the discriminators judge texture
             for g in dopt.param_groups: g["lr"] = lr
             dl = d_loss(disc, y, t)
             dopt.zero_grad(set_to_none=True); scaler.scale(dl).backward(); scaler.step(dopt)
             adv, fm = g_adv_loss(disc, y, t)
-            loss = 45 * ml + adv + 2 * fm
+            terms = {"mel": 45 * ml, "adv": adv, "fm": 2 * fm}
             parts = {"mel": ml, "d": dl, "adv": adv, "fm": fm}
             if a.lowband:
                 ws, wp = (float(x) for x in a.lowband.split(","))
                 lsc, lpw = lowband_loss(y, t)
-                loss = loss + ws * lsc + wp * lpw; parts.update(lb_sc=lsc, lb_pow=lpw)
+                terms.update(lb_sc=ws * lsc, lb_pow=wp * lpw); parts.update(lb_sc=lsc, lb_pow=lpw)
+            loss = sum(terms.values())
+            if (step + 1) % 100 == 0:  # which loss term drives the generator: gradient norm at the waveform
+                print("dL/dy " + " ".join(f"{k} {torch.autograd.grad(v, y, retain_graph=True)[0].norm():.3g}" for k, v in terms.items()), flush=True)
         else:
             sc, lm = mrstft_loss(y, t)
             pl = phase_loss(ph, t)
