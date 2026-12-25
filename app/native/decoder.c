@@ -77,9 +77,7 @@ typedef struct{float mean[32],isd[32],z[96],inw[D],inb[D],nw[D],nb[D],win[NF],en
 static void blk(Blk*b,float*x){int T=b->T;static _Thread_local float f[(8+3)*D],y[8*D],h[8*MX];memcpy(f,b->past,sizeof b->past);memcpy(f+3*D,x,T*D*4ul);memcpy(b->past,f+T*D,sizeof b->past);
   for(int t=0;t<T;t++){float*o=y+t*D;int n=T-t+3;if(n>7)n=7;const float*q=f+t*D;for(int c=0;c<D;c+=4){v4 a=vld1q_f32(b->b+c);for(int i=0;i<n;i++)a=vfmaq_f32(a,vld1q_f32(q+i*D+c),vld1q_f32(b->w[i]+c));vst1q_f32(o+c,a);}lnorm(o,o,D,b->nw,b->nb,1e-5f);}
   gemm(&b->p1,y,h);gelue(h,T*MX);gemm(&b->p2,h,y);for(int t=0;t<T;t++)for(int c=0;c<D;c+=4)vst1q_f32(x+t*D+c,vfmaq_f32(vld1q_f32(x+t*D+c),vld1q_f32(y+t*D+c),vld1q_f32(b->g+c)));}
-static const float SIL[32]={.65309f,.11007f,-.00604f,-.14704f,4.89100f,-.04702f,-.54539f,-.05013f,-.06676f,.09134f,-1.62285f,.00993f,.80741f,-.54226f,.22956f,.23204f,-.12161f,-.38522f,1.07717f,.27899f,.14464f,-1.73055f,-.53732f,-.04482f,.12407f,-.70445f,-.03335f,-.24451f,-.07634f,-1.53967f,-.04379f,.00721f};
-void dm_step(DM*d,const float*z,float*out);
-void dm_reset(DM*d){memset(d->tail,0,sizeof d->tail);for(int i=0;i<10;i++)memset(d->b[i].past,0,sizeof d->b[i].past);for(int i=0;i<32;i++){float s=(SIL[i]-d->mean[i])*d->isd[i];d->z[3*i]=d->z[3*i+1]=d->z[3*i+2]=s;}float tmp[8*HP];dm_step(d,SIL,tmp);}
+void dm_reset(DM*d){memset(d->z,0,sizeof d->z);memset(d->tail,0,sizeof d->tail);for(int i=0;i<10;i++)memset(d->b[i].past,0,sizeof d->b[i].past);}
 DM*dm_new(const float**w,int pw,int up,int head){DM*d=al(sizeof*d);const float***q=&w;fftinit();float s[32];CP(d->mean);CP(s);for(int i=0;i<32;i++)d->isd[i]=1/s[i];
 #define GB(N,K,M,t) ({const float*W_=P(q),*b_=P(q);gm(W_,b_,N,K,M,t);})
   d->ctx=GB(D,96,1,0);for(int i=0;i<3;i++)d->up[i]=GB(2*D,D,1<<i,up);for(int i=0;i<10;i++){Blk*b=&d->b[i];b->T=i==0?2:i==1?4:8;const float*k=P(q);for(int c=0;c<D;c++)for(int j=0;j<7;j++)b->w[j][c]=k[c*7+j];CP(b->b);CP(b->nw);CP(b->nb);b->p1=GB(MX,D,b->T,pw);b->p2=GB(D,MX,b->T,pw);CP(b->g);}
