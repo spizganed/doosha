@@ -144,7 +144,7 @@
       <div id="bar" class="bar"><div id="fill"></div></div>
     </div>
     <details id="presetBox">
-      <summary>Presets (177 test lines)</summary>
+      <summary id="presetSummary">Presets</summary>
       <div id="presets" class="presets"></div>
     </details>
   </section>
@@ -338,7 +338,7 @@ textEl.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && ready) { e.preventDefault(); speak(textEl.value); }
 });
 
-fetch('./presets.txt').then(r => r.ok ? r.text() : '').then(raw => {
+fetch('./presets.txt?v=3').then(r => r.ok ? r.text() : '').then(raw => {
   let box = null;
   for (const line of raw.split('\n')) {
     const t = line.trim();
@@ -358,6 +358,7 @@ fetch('./presets.txt').then(r => r.ok ? r.text() : '').then(raw => {
       box.appendChild(b);
     }
   }
+  document.getElementById('presetSummary').textContent = `Presets (${allPresets.length} lines)`;
   if (ready && allPresets.length) randomBtn.disabled = false;
 }).catch(() => {});
 
