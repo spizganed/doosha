@@ -1,5 +1,5 @@
-// Doosha browser worker: loads WASM engine + TeaVM text rules, streams 48 kHz int16 PCM chunks.
-import * as text from './text.js';
+// Doosha browser worker: loads WASM engine + native JS text rules, streams 48 kHz int16 PCM chunks.
+import * as text from './text.js?v=4';
 
 let eng = null;
 let stopId = -1;
@@ -28,7 +28,7 @@ async function fetchProgress(url, onProgress) {
 async function init() {
   const t0 = performance.now();
   const [wasmBuf, pieces, units] = await Promise.all([
-    fetch('./doosha.wasm?v=3').then(r => { if (!r.ok) throw new Error('wasm fetch failed'); return r.arrayBuffer(); }),
+    fetch('./doosha.wasm?v=4').then(r => { if (!r.ok) throw new Error('wasm fetch failed'); return r.arrayBuffer(); }),
     fetch('./tokens.txt?v=3').then(r => { if (!r.ok) throw new Error('tokens fetch failed'); return r.text(); }),
     fetch('./units.txt?v=3').then(r => { if (!r.ok) throw new Error('units fetch failed'); return r.text(); }),
   ]);
@@ -83,6 +83,11 @@ async function speak(id, raw, seed) {
     const s = parts[si];
     const ids = text.encode(s);
     if (!ids.length) continue;
+    if (si > 0) {
+      const gap = new Int16Array(11520); // 240 ms inter-sentence pause
+      totalSamples += gap.length;
+      postMessage({ type: 'chunk', id, pcm: gap, firstMs, samples: totalSamples, synthMs: Math.round(synthMs), frames }, [gap.buffer]);
+    }
     new Int32Array(eng.memory.buffer, eng.ids(), ids.length).set(ids);
     const tail = s.split(' ').length <= 4 ? 3 : 2;
     const tp0 = performance.now();
