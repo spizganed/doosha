@@ -69,6 +69,7 @@ final class Speaker {
                     if (save != null) save.write(new byte[2 * gap.length]);
                 }
                 String s = parts.get(i);
+                ui.status(parts.size() > 1 ? "Speaking (" + (i + 1) + "/" + parts.size() + ")…" : "Speaking…", true);
                 long r0 = System.nanoTime();
                 if (!Engine.start(engine.handle, engine.tokens.encode(s), s.split(" ").length <= 4 ? 3 : 2, SystemClock.elapsedRealtimeNanos())) { error = "a sentence did not fit"; break; }
                 read = Math.max(read, (System.nanoTime() - r0) / 1e6f);

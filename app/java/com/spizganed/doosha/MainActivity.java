@@ -110,6 +110,34 @@ public final class MainActivity extends Activity {
         floatAnim.setRepeatCount(ValueAnimator.INFINITE);
         floatAnim.start();
 
+        // 1-tap quick-try chips for friends
+        HorizontalScrollView chipScroll = new HorizontalScrollView(this);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[][] quick = {
+            {"Warm", "Hey! I'm Doosha — a tiny ghost in the machine, running 48 kilohertz right on your phone with zero cloud servers."},
+            {"Dev", "Build failed. Check the linker error first, then try again."},
+            {"Expressive", "Wait, that actually worked? No way! That's honestly kind of insane."},
+            {"Numbers", "The 2026 release is 78.7 MB, runs at 48 kHz, and streams in 47 ms — roughly 3.5x faster than real time."},
+            {"Hard", "The wind was too strong to wind the sail, so she decided to read the book she had read before."},
+            {"Long", "Most tiny on-device voices sound cold, metallic, or robotic. Doosha keeps human warmth and natural presence inside a single portable C engine that runs anywhere: on your phone, your laptop, or straight in a browser."}
+        };
+        for (int i = 0; i < quick.length; i++) {
+            final String sample = quick[i][1];
+            Button chip = styledBtn(quick[i][0], CARD, MUTED, BORDER, 20, 34);
+            chip.setTextSize(13);
+            chip.setPadding(dp(14), dp(4), dp(14), dp(4));
+            chip.setOnClickListener(v -> speakPreset(sample));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+            if (i > 0) clp.leftMargin = dp(8);
+            chipRow.addView(chip, clp);
+        }
+        chipScroll.addView(chipRow);
+        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-1, -2);
+        chipLp.bottomMargin = dp(12);
+        root.addView(chipScroll, chipLp);
+
         // Main text card
         text = new EditText(this);
         text.setId(1);
