@@ -7,6 +7,7 @@
   · <a href="https://spizganed.github.io/doosha/">GitHub Pages Demo</a>
   · <a href="https://huggingface.co/spizganed/doosha">HF Weights</a>
   · <a href="RECIPE.md">Training Recipe</a>
+  · <a href="LESSONS.md">Engineering Log & Lessons</a>
   · <a href="c/doosha.h">C API</a>
 </p>
 
