@@ -10,7 +10,23 @@
   · <a href="c/doosha.h">C API</a>
 </p>
 
-> **Why "Doosha"?** From Polish ***dusza*** ("soul")—represented by our little pink ghost mascot. Built to be a tiny ghost in the machine with a warm, human soul, in a ~79 MB pure-C model that runs on any device.
+> **Why "Doosha"?** From Polish ***dusza*** ("soul")—represented by our little pink ghost mascot.
+>
+> **The goal:** build the best-sounding, most human 48 kHz voice possible that stays light enough to run **anywhere**—on a phone, a Raspberry Pi, a laptop, or inside a browser tab—with **no cloud server, no Python/ONNX bloat, and no 6 GB desktop GPU.**
+
+---
+
+## How Doosha Compares
+
+| Engine | Sample Rate | Size | Runtime / Deps | Runs in Browser / Phone CPU? | Voice Cloning |
+|---|---:|---:|---|---|---|
+| **Doosha** | **48 kHz** | **~79 MB** | **Pure C (zero deps)** | **Yes (3–5× RT, 84 KB WASM)** | **Yes (zero-shot)** |
+| Piper / VITS | 22 kHz | ~60 MB | ONNX Runtime + espeak | CPU only (synthetic/flat) | No |
+| Kokoro-82M | 24 kHz | 85–330 MB | ONNX / PyTorch + espeak (GPL) | Heavy in browser | No |
+| Upstream Pocket TTS | 24 kHz | ~100 MB | Python + PyTorch | Python only | Yes |
+| XTTS / Chatterbox / Orpheus | 24 kHz | 2–16 GB | PyTorch + CUDA GPU | Needs desktop/cloud GPU | Yes |
+
+*Honest trade-off:* multi-gigabyte GPU models still win on dramatic acting/laughs and 20+ languages. Doosha is built for the opposite end: **maximum 48 kHz voice quality per megabyte, embeddable as a single C file anywhere.**
 
 ---
 
