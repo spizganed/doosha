@@ -52,6 +52,27 @@ def load_and_join(paths, gap_sec: float = 0.15, clean: bool = True) -> np.ndarra
             gain = np.clip((mag - 1.3 * noise) / (mag + 1e-9), 0.12, 1.0)
             _, x = istft(Z * gain, fs=48000, nperseg=1024, noverlap=768)
         x = x * 10 ** ((-23.0 - meter.integrated_loudness(x)) / 20.0)
+        if clean:
+            # 3. Suppress unvoiced inhale/breath-only pauses (low RMS + high-freq dominance)
+            hop = 960  # 20 ms
+            nf = len(x) // hop
+            if nf > 4:
+                g_win = np.ones(nf, dtype=np.float64)
+                for fi in range(nf):
+                    seg = x[fi * hop : (fi + 1) * hop]
+                    rms = float(np.sqrt(np.mean(seg * seg) + 1e-12))
+                    if rms < 0.022:
+                        g_win[fi] = 0.05
+                    elif rms < 0.055:
+                        # Breath signature: >45% of spectral energy above 2.5 kHz
+                        spec = np.abs(np.fft.rfft(seg)) ** 2
+                        hf = spec[int(2500 * hop / 48000) :].sum() / (spec.sum() + 1e-12)
+                        if hf > 0.45:
+                            g_win[fi] = 0.08
+                # Smooth gain curve over 3 frames (60 ms) so voiced consonants are never clipped
+                g_win = np.convolve(g_win, np.ones(3) / 3.0, "same")
+                g_smp = np.interp(np.arange(len(x)), (np.arange(nf) + 0.5) * hop, g_win)
+                x = x * g_smp
         env = np.convolve(np.abs(x), np.ones(480) / 480.0, "same")
         thr = 0.025 if clean else 0.01
         idx = np.where(env > thr)[0]
