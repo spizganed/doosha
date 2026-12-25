@@ -13,6 +13,21 @@ A single-file field guide of what actually worked, what failed, and how every ju
 
 ---
 
+## 0. Evolution Across Generations (v1 -> v4)
+
+*Name origin:* Polish ***dusza*** ("soul") and its diminutive ***duszek*** ("little ghost"), spelled **Doosha** the way English reads it (*doo-sha*).
+
+- **v1–v2 — Synthetic-Teacher Student + HiFTNet (34.6 MB ONNX, archived):**
+  - **[INSIGHT]** Distilled a small acoustic student + HiFTNet vocoder from 36,236 Qwen3-TTS VoiceDesign clips (`joint-noise-avg-13500`, 7.5–9.8× RT on phone via ONNX Runtime, NISQA 4.10 vs 4.59 teacher).
+  - **[DROP]** Hit a hard naturalness ceiling: synthetic teacher artifacts baked in, loud `tʃ`/`dʒ` stops (+2–3 dB), +10 dB noise floor next to speech, 0.5–0.7 s first-audio latency, and heavy ONNX Runtime + phonemizer dependencies.
+- **v3 — Pocket TTS + 24 kHz Mimi (Rust/ONNX champion, `blend50`):**
+  - **[WIN]** Switching to Kyutai Pocket TTS's continuous-latent FlowLM dramatically boosted naturalness (47/50 read eval, Distill-MOS 4.33) and enabled zero-shot voice prompting.
+  - **[DROP]** Still capped at 24 kHz (Mimi sounded muffled compared to studio audio) and required an ~800 MB ONNX Runtime bundle.
+- **v4 (Current) — 18M FlowLM + Custom 48 kHz `Decoder48` in Pure C & WebAssembly (~79 MB):**
+  - **[WIN]** Trained a custom 18.5M causal streaming 48 kHz vocoder (`Decoder48`) directly on real studio VCTK audio (`p307`), replaced ONNX Runtime + Python + phonemizer with zero-dependency pure C (`c/doosha.c`, 84 KB `doosha.wasm`), cut first-audio latency to **50–150 ms**, and added Android system TTS + pure-C OpenAI `/v1/audio/speech` server.
+
+---
+
 ## 1. 48 kHz Streaming Vocoder (`Decoder48`)
 
 - **[WIN] Custom 18.5M 48 kHz streaming vocoder over 24 kHz Mimi:**

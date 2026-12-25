@@ -11,7 +11,7 @@
   · <a href="c/doosha.h">C API</a>
 </p>
 
-> **Why "Doosha"?** From Polish ***dusza*** ("soul")—represented by our little pink ghost mascot.
+> **Why "Doosha"?** From Polish ***dusza*** ("soul") and its diminutive ***duszek*** ("little ghost"), spelled the way English reads it (*doo-sha*)—represented by our little pink ghost mascot.
 >
 > **The goal:** build the best-sounding, most human 48 kHz voice possible that stays light enough to run **anywhere**—on a phone, a Raspberry Pi, a laptop, or inside a browser tab—with **no cloud server, no Python/ONNX bloat, and no 6 GB desktop GPU.**
 
