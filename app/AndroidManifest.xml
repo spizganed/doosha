@@ -1,6 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.spizganed.doosha" android:versionCode="1" android:versionName="4.0-proto">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.spizganed.doosha" android:versionCode="2" android:versionName="4.0.1">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
-    <application android:label="Doosha" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.DayNight" android:extractNativeLibs="false" android:allowBackup="false">
+    <application android:label="Doosha" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:extractNativeLibs="false" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
