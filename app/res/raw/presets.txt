@@ -180,24 +180,19 @@ The old lighthouse keeper climbed the stairs every evening, lit the lamp, and wa
 # Long
 Although the engineer who wrote the original scheduler had already left the company, nobody realized that the bug was hiding in the one file everyone was afraid to touch.
 Good news first: the unit tests all pass. The bad news is that the Android build is failing, because the linker cannot find the library. I moved the parser into its own file, and I removed the old cache. Found it. The timeout was set to thirty seconds, but the server needs almost a minute to start. Do you want me to push this branch, or should I wait for your review?
-# German (she only knows English)
-Guten Morgen! Ich habe den Fehler gefunden und alle Tests sind grün.
-Entschuldigung, wo ist der Bahnhof? Ich möchte ein Bier, bitte.
-Streichholzschächtelchen. Donaudampfschifffahrtsgesellschaft.
-Verdammte Scheiße, der Build ist schon wieder kaputt!
-Ich verstehe nur Bahnhof.
-Fischers Fritz fischt frische Fische.
-Das ist mir scheißegal, ich gehe jetzt schlafen.
-# Polish (good luck)
-Dzień dobry! Znalazłam błąd i wszystkie testy przechodzą.
-W Szczebrzeszynie chrząszcz brzmi w trzcinie.
-Stół z powyłamywanymi nogami.
-Kurwa mać, znowu nie działa!
-Król Karol kupił królowej Karolinie korale koloru koralowego.
-Grzegorz Brzęczyszczykiewicz, Chrząszczyżewoszyce, powiat Łękołody.
-Idź spać, człowieku, jest szósta rano!
-# Other languages (chaos)
-Je ne parle pas français, mais j'ai une baguette.
-Hola, ¿dónde está la biblioteca?
-Mamma mia, che bella pizza!
-Konnichiwa, watashi wa Doosha desu.
+Every single word you are hearing right now is being generated directly on your own device in pure C and WebAssembly. There is no cloud server, no API key, and no audio leaving your browser. The whole voice fits inside seventy-nine megabytes and streams at forty-eight kilohertz in real time, eighty milliseconds at a time.
+Rain tapped softly against the train window as the last streetlights faded behind them. She opened her notebook to a blank page, uncapped her pen, and realized she finally knew how the story was supposed to end. It wasn't a grand victory or a dramatic goodbye—just a quiet morning, two cups of coffee, and a door left slightly open.
+# Ultra-short
+Got it.
+Wait, what?
+No way.
+Ship it.
+Done.
+Hold on.
+# Hard English (heteronyms and stress)
+I read the book yesterday, and I will read it again tomorrow.
+The wind was too strong to wind the sail, so they had to desert the boat in the desert.
+She shed a tear when she saw the tear in her favorite jacket, then refused to throw out the refuse.
+The bass player caught a huge bass and took a bow at the bow of the ship.
+Worcestershire sauce, choir, colonel, queue, anemone, and synecdoche walk into a bar.
+HTTP 503 at 19:45 UTC on v2.14.0-rc3: retry in 12.5s or check /var/log/nginx/error.log:402.
