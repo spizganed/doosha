@@ -10,7 +10,7 @@
   · <a href="c/doosha.h">C API</a>
 </p>
 
-> **Why "Doosha"?** From Slavic *душа* (*dusha*) — **"soul"**. Built to sound like a warm, human voice with soul rather than a cold robotic TTS engine, in a tiny ~79 MB pure-C model that runs on any device.
+> **Why "Doosha"?** From Polish ***dusza*** ("soul")—represented by our little pink ghost mascot. Built to be a tiny ghost in the machine with a warm, human soul, in a ~79 MB pure-C model that runs on any device.
 
 ---
 
