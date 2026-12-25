@@ -53,16 +53,21 @@ final class Speaker {
         ctx.registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         AudioTrack out = new AudioTrack.Builder().setAudioAttributes(attr).setBufferSizeInBytes(2 * BUFFER).setTransferMode(AudioTrack.MODE_STREAM)
             .setAudioFormat(new AudioFormat.Builder().setSampleRate(SR).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).build();
-        if (Build.VERSION.SDK_INT >= 31) out.setStartThresholdInFrames(2 * FRAME - 1024); // two frames (the first is 1024 short): with one, a slow second frame left a gap
+        if (Build.VERSION.SDK_INT >= 31) out.setStartThresholdInFrames(2 * FRAME - 256); // two frames (the first is 256 short): with one, a slow second frame left a gap
         if (wav != null) out.setVolume(0);
         PerformanceHintManager hm = Build.VERSION.SDK_INT >= 31 ? ctx.getSystemService(PerformanceHintManager.class) : null;
         PerformanceHintManager.Session hint = hm == null ? null : hm.createHintSession(new int[]{android.os.Process.myTid()}, 40_000_000); // aim at half of real time
-        short[] pcm = new short[FRAME]; List<Float> ms = new ArrayList<>(); long samples = 0; float first = 0, read = 0; int seen = 0; String error = null;
+        short[] pcm = new short[FRAME], gap = new short[3 * FRAME]; List<Float> ms = new ArrayList<>(); long samples = 0; float first = 0, read = 0; int seen = 0; String error = null;
         ByteArrayOutputStream save = wav == null ? null : new ByteArrayOutputStream();
         try {
             ui.status("Speaking…", true);
             Engine.reset(engine.handle);
             for (int i = 0; i < parts.size() && me == job && error == null; i++) {
+                if (i > 0) {
+                    if (out.write(gap, 0, gap.length) < 0) { error = "the audio output failed"; break; }
+                    samples += gap.length;
+                    if (save != null) save.write(new byte[2 * gap.length]);
+                }
                 String s = parts.get(i);
                 long r0 = System.nanoTime();
                 if (!Engine.start(engine.handle, engine.tokens.encode(s), s.split(" ").length <= 4 ? 3 : 2, SystemClock.elapsedRealtimeNanos())) { error = "a sentence did not fit"; break; }
@@ -76,7 +81,7 @@ final class Speaker {
                     if (out.write(pcm, 0, n) < 0) { error = "the audio output failed"; break; }
                     if (samples == 0) first = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6f;
                     samples += n;
-                    if (samples >= 2 * FRAME - 1024 && out.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) out.play(); // two frames first: an empty start counted as a gap
+                    if (samples >= 2 * FRAME - 256 && out.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) out.play(); // two frames first: an empty start counted as a gap
                     if (out.getUnderrunCount() != seen) { seen = out.getUnderrunCount(); android.util.Log.w("doosha", "gap in sentence " + (i + 1) + " at " + samples / (float) SR + " s, buffer " + out.getBufferSizeInFrames() * 1000 / SR + " ms"); }
                     if (save != null) { ByteBuffer b = ByteBuffer.allocate(2 * n).order(ByteOrder.LITTLE_ENDIAN); b.asShortBuffer().put(pcm, 0, n); save.write(b.array(), 0, 2 * n); }
                 }

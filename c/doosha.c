@@ -276,6 +276,13 @@ int64_t doosha_say(Doosha *d, const char *text, uint64_t seed, doosha_audio_cb c
         for (size_t i = 0; i < sl; i++) if (sent[i] == ' ') words++;
         int ntok = tok_encode(&d->tok, sent, ids, 1024);
         free(sent);
+        if (si > 0) {
+            memset(pcm, 0, sizeof pcm);
+            for (int g = 0; g < 3; g++) {
+                total += 8 * HP;
+                if (cb(pcm, 8 * HP, userdata) != 0) { free(clean); return total; }
+            }
+        }
         if (ntok <= 0 || !start(d->eng, ids, ntok, words <= 4 ? 3 : 2, s0 + si++)) {
             free(clean); return -1;
         }

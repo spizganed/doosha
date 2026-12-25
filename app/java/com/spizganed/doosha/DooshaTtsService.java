@@ -53,13 +53,22 @@ public final class DooshaTtsService extends TextToSpeechService {
         if (cb.start(SR, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return;
         int maxBytes = Math.max(1024, cb.getMaxBufferSize());
         short[] pcm = new short[FRAME];
-        byte[] bytes = new byte[FRAME * 2];
+        byte[] bytes = new byte[FRAME * 2], gap = new byte[FRAME * 2];
 
         Engine.reset(e.handle);
-        for (String s : parts) {
+        for (int si = 0; si < parts.size(); si++) {
+            String s = parts.get(si);
             if (stopped) { cb.done(); return; }
             int[] ids = e.tokens.encode(s);
             if (ids.length == 0) continue;
+            if (si > 0) {
+                for (int g = 0; g < 3 && !stopped; g++) {
+                    for (int off = 0; off < gap.length && !stopped; off += maxBytes) {
+                        int len = Math.min(maxBytes, gap.length - off);
+                        if (cb.audioAvailable(gap, off, len) != TextToSpeech.SUCCESS) return;
+                    }
+                }
+            }
             if (!Engine.start(e.handle, ids, s.split(" ").length <= 4 ? 3 : 2, SystemClock.elapsedRealtimeNanos())) {
                 cb.error(); return;
             }

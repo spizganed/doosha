@@ -119,17 +119,23 @@ def anchored_loss(flm, flm_ref, prompt_lat, text: str, target_lat, K: int = 8, t
 
 @torch.no_grad()
 def encode_hf_dataset(mimi, ds_name, config, split, max_clips, spk_key, text_key, dev):
-    from datasets import load_dataset
+    import io, soundfile as sf
+    from datasets import Audio, load_dataset
     from scipy.signal import resample_poly
-    ds = load_dataset(ds_name, config, split=split, streaming=True)
+    ds = load_dataset(ds_name, config, split=split, streaming=True).cast_column("audio", Audio(decode=False))
     items = []
     for ex in ds:
         txt = (ex.get(text_key) or "").strip()
         if not txt or len(txt) < 3:
             continue
         aud = ex["audio"]
-        wav = np.asarray(aud["array"], np.float32)
-        sr = int(aud["sampling_rate"])
+        raw_bytes = aud.get("bytes")
+        if raw_bytes is not None:
+            wav, sr = sf.read(io.BytesIO(raw_bytes), dtype="float32")
+        else:
+            wav, sr = sf.read(aud["path"], dtype="float32")
+        wav = np.asarray(wav, np.float32)
+        sr = int(sr)
         if wav.ndim > 1:
             wav = wav.mean(axis=-1)
         dur = len(wav) / sr

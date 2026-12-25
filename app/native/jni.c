@@ -13,7 +13,7 @@ static float half(const void*p,int k){return((const h16*)p)[k];}
 #define NVOICE 111
 #define NDEC 106
 #define NT (NVOICE+NDEC+4)
-#define LAG 1024 // samples the streaming decoder runs behind; silence at the start of a sentence
+#define LAG 256 // actual iSTFT zero-pad; keeps the full first consonant attack
 typedef struct{VM*v;DM*d;float*emb,mean[32],std[32],z[32];int vocab,T0,n,left,max,tail;uint64_t rng;}Eng;
 static float unif(Eng*e){e->rng^=e->rng>>12;e->rng^=e->rng<<25;e->rng^=e->rng>>27;return((e->rng*2685821657736338717ull>>40)+1)/16777217.f;}
 static int bad(const float*x,int n){for(int i=0;i<n;i++){uint32_t u;memcpy(&u,x+i,4);if((u>>23&255)==255)return 1;}return 0;} // NaN or Inf; isfinite() is gone under -ffast-math
@@ -44,7 +44,7 @@ static int next(Eng*e,int16_t*pcm){float nz[32],in[32],o[8*HP];
   if(e->left<0&&e->n>=6&&s>-1)e->left=e->tail;if(e->left>=0&&e->left--==0)return 0;if(e->n>=e->max)return 0;
   int last=(e->left==0||e->n+1>=e->max);
   for(int i=0;i<32;i++)in[i]=e->z[i]*e->std[i]+e->mean[i];dm_step(e->d,in,o);if(bad(o,8*HP))return -1;
-  int a=e->n++?0:LAG;if(a){for(int i=0;i<240&&a+i<8*HP;i++)o[a+i]*=(float)i/240.f;}
+  int a=e->n++?0:LAG;
   if(last){int fn=8*HP-a<1200?8*HP-a:1200;for(int i=0;i<fn;i++)o[8*HP-fn+i]*=(float)(fn-1-i)/fn;}
   for(int i=a;i<8*HP;i++){float y=o[i]*32767;pcm[i-a]=y>32767?32767:y<-32768?-32768:(int16_t)lrintf(y);}return 8*HP-a;}
 #if !defined(__wasm__) && !defined(DOOSHA_NO_JNI)

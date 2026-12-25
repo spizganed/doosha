@@ -242,7 +242,7 @@ function startAudio() {
   }
 }
 
-const worker = new Worker('./worker.js?v=3', { type: 'module' });
+const worker = new Worker('./worker.js?v=4', { type: 'module' });
 worker.onmessage = ({ data }) => {
   if (data.type === 'progress') {
     barEl.style.display = 'block';
