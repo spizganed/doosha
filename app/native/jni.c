@@ -64,6 +64,7 @@ F(jlong,load)(JNIEnv*J,jclass c,jint fd,jlong off,jlong len){unsigned long h=get
   long sh=off%sysconf(_SC_PAGESIZE);char*m=mmap(0,len+sh,PROT_READ,MAP_PRIVATE,fd,off-sh);if(m==MAP_FAILED)return 0;Eng*e=build(m+sh,m+sh+len);munmap(m,len+sh);return(jlong)e;}
 F(void,free)(JNIEnv*J,jclass c,jlong h){if(h)drop((Eng*)h);}
 F(void,reset)(JNIEnv*J,jclass c,jlong h){if(h)reset((Eng*)h);}
+F(jboolean,setVoice)(JNIEnv*J,jclass c,jlong h,jbyteArray data){if(!h||!data)return 0;jsize n=(*J)->GetArrayLength(J,data);jbyte*p=(*J)->GetByteArrayElements(J,data,0);int ok=p&&set_voice((Eng*)h,(const char*)p,(size_t)n);if(p)(*J)->ReleaseByteArrayElements(J,data,p,JNI_ABORT);return ok!=0;}
 F(jboolean,start)(JNIEnv*J,jclass c,jlong h,jintArray ids,jint tail,jlong seed){int n=(*J)->GetArrayLength(J,ids),b[1536];if(n>1536)return 0;(*J)->GetIntArrayRegion(J,ids,0,n,b);return start((Eng*)h,b,n,tail,seed);}
 F(jint,next)(JNIEnv*J,jclass c,jlong h,jshortArray out){int16_t p[8*HP];if((*J)->GetArrayLength(J,out)<8*HP)return -1;int n=next((Eng*)h,p);if(n>0)(*J)->SetShortArrayRegion(J,out,0,n,p);return n;}
 #endif
