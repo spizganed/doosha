@@ -28,9 +28,23 @@
   main { max-width: 720px; margin: 0 auto; }
   .hero { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
   .hero img {
-    width: 68px; height: 68px; border-radius: 18px;
+    width: 72px; height: 72px; border-radius: 18px;
     box-shadow: 0 10px 30px rgba(184,51,111,0.28);
     flex-shrink: 0;
+    animation: ghost-idle 3.6s ease-in-out infinite;
+    transition: box-shadow 0.08s linear;
+  }
+  @keyframes ghost-idle {
+    0%, 100% { transform: translateY(0px) rotate(-1deg); }
+    50% { transform: translateY(-4px) rotate(1deg); }
+  }
+  @keyframes ghost-float {
+    0%, 100% { transform: translateY(0px) rotate(-2.5deg) scale(var(--voice-scale, 1)); }
+    50% { transform: translateY(-8px) rotate(2.5deg) scale(var(--voice-scale, 1)); }
+  }
+  .hero img.speaking {
+    animation: ghost-float 1.4s ease-in-out infinite;
+    box-shadow: 0 14px var(--voice-blur, 34px) rgba(247,182,210,var(--voice-glow, 0.45));
   }
   .title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   h1 {
@@ -116,19 +130,19 @@
 <body>
 <main>
   <header class="hero">
-    <img src="./icon.svg" alt="Doosha logo">
+    <img id="ghostLogo" src="./icon.png?v=4" alt="Doosha ghost logo">
     <div>
       <div class="title-row">
         <h1>Doosha</h1>
         <span class="badge">48 kHz · Pure C / WASM</span>
       </div>
-      <p class="sub">Zero-dependency neural voice running 100% locally in your browser</p>
+      <p class="sub">A tiny ghost in the machine—with a warm, human soul</p>
     </div>
   </header>
 
   <p class="lore">
-    <b>Why "Doosha"?</b> From Slavic <i>душа</i> (<i>dusha</i>) — <b>"soul"</b>.
-    Most small on-device voices sound cold, metallic, or robotic. Doosha is built to keep human warmth and natural presence in a tiny ~79 MB model that runs anywhere—phones, laptops, RISC-V boards, or right here in WebAssembly with no server.
+    <b>Why "Doosha"?</b> From Polish <i>dusza</i> — <b>"soul"</b> (and our little pink ghost mascot).
+    Most small on-device voices sound cold, metallic, or robotic. Doosha keeps human warmth and natural presence inside a ~79 MB pure-C engine that runs anywhere—phones, laptops, RISC-V boards, or right here in WebAssembly with no server.
   </p>
 
   <section class="card">
@@ -194,6 +208,7 @@ function setSpeaking(on) {
   speakBtn.textContent = on ? 'Stop' : 'Speak';
   speakBtn.classList.toggle('stop', on);
   speakBtn.disabled = !ready;
+  document.getElementById('ghostLogo').classList.toggle('speaking', on);
 }
 
 function sendAudio(msg) {
@@ -251,6 +266,13 @@ worker.onmessage = ({ data }) => {
     if (data.id !== runId || !speaking) return;
     recorded.push(new Int16Array(data.pcm));
     wavBtn.disabled = false;
+    // Live audio-reactive pulse on the floating ghost mascot
+    let sq = 0; for (let i = 0; i < data.pcm.length; i += 8) { const v = data.pcm[i] / 32768; sq += v * v; }
+    const rms = Math.min(1, Math.sqrt(sq / (data.pcm.length / 8)) * 3.2);
+    const ghost = document.getElementById('ghostLogo');
+    ghost.style.setProperty('--voice-scale', (1 + rms * 0.08).toFixed(3));
+    ghost.style.setProperty('--voice-glow', (0.32 + rms * 0.45).toFixed(2));
+    ghost.style.setProperty('--voice-blur', Math.round(28 + rms * 26) + 'px');
     const sec = data.samples / SR;
     const rtf = (data.synthMs / 1000) / Math.max(sec, 1e-4);
     const msPerFrame = data.synthMs / Math.max(data.frames, 1);
