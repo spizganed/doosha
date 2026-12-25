@@ -28,7 +28,7 @@ async function fetchProgress(url, onProgress) {
 async function init() {
   const t0 = performance.now();
   const [wasmBuf, pieces, units] = await Promise.all([
-    fetch('./doosha.wasm?v=4').then(r => { if (!r.ok) throw new Error('wasm fetch failed'); return r.arrayBuffer(); }),
+    fetch('./doosha.wasm?v=5').then(r => { if (!r.ok) throw new Error('wasm fetch failed'); return r.arrayBuffer(); }),
     fetch('./tokens.txt?v=3').then(r => { if (!r.ok) throw new Error('tokens fetch failed'); return r.text(); }),
     fetch('./units.txt?v=3').then(r => { if (!r.ok) throw new Error('units fetch failed'); return r.text(); }),
   ]);
@@ -118,11 +118,24 @@ async function speak(id, raw, seed) {
   postMessage({ type: 'done', id, samples: totalSamples, genMs: Math.round(synthMs), firstMs, frames });
 }
 
+async function loadVoice(buf, name) {
+  if (!eng) { postMessage({ type: 'error', message: 'engine not ready' }); return; }
+  const bytes = new Uint8Array(buf);
+  const ptr = eng.alloc(bytes.length);
+  new Uint8Array(eng.memory.buffer, ptr, bytes.length).set(bytes);
+  if (!eng.set_voice(ptr, bytes.length)) {
+    postMessage({ type: 'error', message: `invalid .voice file (${name})` });
+    return;
+  }
+  postMessage({ type: 'voice_loaded', name });
+}
+
 onmessage = async ({ data }) => {
   try {
     if (data.type === 'init') await init();
     else if (data.type === 'speak') await speak(data.id, data.text, data.seed ?? (Date.now() & 0x7fffffff));
     else if (data.type === 'stop') stopId = data.id;
+    else if (data.type === 'voice') await loadVoice(data.buf, data.name || 'custom.voice');
   } catch (err) {
     postMessage({ type: 'error', id: data.id, message: err?.message || String(err) });
   }
