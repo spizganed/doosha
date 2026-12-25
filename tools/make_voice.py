@@ -15,6 +15,7 @@ from scipy.signal import resample_poly
 from pocket_tts.models.tts_model import TTSModel
 
 MAGIC = 0x34485344  # "DSH4"
+VMAGIC = 0x31305644  # "DV01" standalone .voice file
 KV_INDEX = 111 + 106 + 1  # 111 FlowLM + 106 Decoder48 + 1 token_embed -> kv is tensor #218
 
 
@@ -57,12 +58,15 @@ def load_and_join(paths, gap_sec: float = 0.15) -> np.ndarray:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Swap the voice prompt inside a Doosha model.bin.")
-    ap.add_argument("--base", required=True, help="Input model.bin (e.g. from spizganed/doosha)")
-    ap.add_argument("--out", required=True, help="Output custom model.bin")
+    ap = argparse.ArgumentParser(description="Swap the voice prompt inside a Doosha model.bin or export a standalone .voice file.")
+    ap.add_argument("--base", help="Input model.bin (omit with --voice-only to export a standalone ~2 MB .voice file)")
+    ap.add_argument("--out", required=True, help="Output custom model.bin or .voice file")
     ap.add_argument("--voice", nargs="+", required=True, help="One or more 5-20 s reference audio files")
+    ap.add_argument("--voice-only", action="store_true", help="Write a compact standalone .voice (DV01) file instead of a full model.bin")
     ap.add_argument("--gap", type=float, default=0.15, help="Quiet room-noise gap between clips in seconds")
     args = ap.parse_args()
+    if not args.voice_only and not args.base:
+        ap.error("--base is required unless --voice-only is set")
 
     torch.set_grad_enabled(False)
     wav48 = load_and_join(args.voice, gap_sec=args.gap)
@@ -72,6 +76,14 @@ def main():
     st = m.get_state_for_audio_prompt(torch.from_numpy(wav24)[None])
     kv = kv_of(st).astype(np.float16).ravel()
     assert np.isfinite(kv).all(), "non-finite KV values"
+
+    if args.voice_only:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+        b = kv.tobytes()
+        with open(args.out, "wb") as f:
+            f.write(struct.pack("<iii", VMAGIC, 1, kv.size) + b)
+        print(f"Wrote {args.out} ({(12 + len(b)) / 1e6:.2f} MB, {len(wav48)/48000:.1f} s prompt -> {kv.size // (8*2*8*64)} frames)")
+        return
 
     raw = open(args.base, "rb").read()
     magic = struct.unpack_from("<i", raw, 0)[0]

@@ -21,6 +21,10 @@ Doosha *doosha_open(const char *model_path, const char *tokens_path);
 /* Load from memory buffers. Buffers may be freed after this call returns. */
 Doosha *doosha_open_mem(const void *model_buf, size_t model_len, const char *tokens_txt, size_t tokens_len);
 
+/* Swap the voice prompt at runtime from a .voice (DV01) file or buffer. Returns 1 on success, 0 on error. */
+int doosha_set_voice(Doosha *d, const char *voice_path);
+int doosha_set_voice_mem(Doosha *d, const void *buf, size_t len);
+
 /* Reset cross-sentence KV context back to the voice prompt. */
 void doosha_reset(Doosha *d);
 

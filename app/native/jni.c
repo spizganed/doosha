@@ -10,6 +10,7 @@
 static float half(const void*p,int k){return((const h16*)p)[k];}
 #endif
 #define MAGIC 0x34485344 // "DSH4"
+#define VMAGIC 0x31305644 // "DV01" standalone voice prompt (.voice)
 #define NVOICE 111
 #define NDEC 106
 #define NT (NVOICE+NDEC+4)
@@ -32,6 +33,15 @@ static Eng*build(const char*p,const char*end){
     if(e->v&&e->d&&!vm_state(e->v,x[1],e->T0)){e->emb=x[0];x[0]=0;memcpy(e->mean,x[2],128);memcpy(e->std,x[3],128);}else{drop(e);e=0;}}
   for(int i=0;i<NT;i++)free(t[i]);return e;}
 static void reset(Eng*e){e->v->T=e->T0;}
+static int set_voice(Eng*e,const char*p,size_t len){
+  if(!e||len<12||*(const int*)p!=VMAGIC)return 0;
+  int ty=((const int*)p)[1],n=((const int*)p)[2],stride=NL*2*H*HD;
+  if((ty!=0&&ty!=1)||n<=0||n%stride!=0)return 0;
+  size_t nb=(size_t)n*(ty?2:4);int T0=n/stride;
+  if(len<12+nb||T0+64>=e->v->cap)return 0;
+  float*b=malloc(4ul*n);if(!b)return 0;
+  if(ty)for(int k=0;k<n;k++)b[k]=half(p+12,k);else memcpy(b,p+12,4ul*n);
+  int ok=!vm_state(e->v,b,T0);free(b);if(ok)e->T0=T0;return ok;}
 static int start(Eng*e,const int*ids,int n,int tail,uint64_t seed){ // reset to voice prompt on every sentence (FlowLM expects [voice, text, audio])
   if(n<1||e->T0+n+64>e->v->cap)return 0;for(int i=0;i<n;i++)if(ids[i]<0||ids[i]>=e->vocab)return 0;
   if(sysconf(_SC_NPROCESSORS_CONF)==8)vm_pin(e->v); // cores 4-7 are the big ones only on 8-core chips

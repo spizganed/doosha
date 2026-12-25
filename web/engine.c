@@ -10,6 +10,7 @@ static float half(const void*p,int k){uint16_t h;memcpy(&h,(const char*)p+2*k,2)
 static Eng*E;static int ids[1024];static int16_t pcm[8*HP];
 X(alloc) void*w_alloc(int n){return malloc(n);}
 X(load) int w_load(char*p,int n){E=build(p,p+n);free(p);return E!=0;}
+X(set_voice) int w_set_voice(char*p,int n){int ok=E&&set_voice(E,p,(size_t)n);free(p);return ok;}
 X(ids) int*w_ids(void){return ids;}
 X(pcm) int16_t*w_pcm(void){return pcm;}
 X(reset) void w_reset(void){if(E)reset(E);}

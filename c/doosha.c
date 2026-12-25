@@ -225,6 +225,20 @@ void doosha_reset(Doosha *d) {
     if (d && d->eng) reset(d->eng);
 }
 
+int doosha_set_voice_mem(Doosha *d, const void *buf, size_t len) {
+    return (d && d->eng && buf) ? set_voice(d->eng, (const char *)buf, len) : 0;
+}
+
+int doosha_set_voice(Doosha *d, const char *voice_path) {
+    if (!d || !d->eng || !voice_path) return 0;
+    size_t len = 0;
+    char *buf = read_all(voice_path, &len);
+    if (!buf) return 0;
+    int ok = set_voice(d->eng, buf, len);
+    free(buf);
+    return ok;
+}
+
 int64_t doosha_say(Doosha *d, const char *text, uint64_t seed, doosha_audio_cb cb, void *userdata) {
     if (!d || !d->eng || !text || !cb) return -1;
     size_t len = strlen(text);

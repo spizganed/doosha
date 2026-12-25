@@ -152,6 +152,8 @@
       <button id="random" disabled>Random</button>
       <button id="clear">Clear</button>
       <button id="wav" disabled>WAV</button>
+      <button id="voiceBtn" disabled title="Load a custom .voice file (from tools/make_voice.py --voice-only) or drop one here">.voice</button>
+      <input id="voiceInput" type="file" accept=".voice" hidden>
     </div>
     <div class="status-wrap">
       <div id="status" class="status">Starting…</div>
@@ -184,6 +186,9 @@ const speakBtn = document.getElementById('speak');
 const randomBtn = document.getElementById('random');
 const clearBtn = document.getElementById('clear');
 const wavBtn = document.getElementById('wav');
+const voiceBtn = document.getElementById('voiceBtn');
+const voiceInput = document.getElementById('voiceInput');
+const cardEl = document.querySelector('.card');
 const statusEl = document.getElementById('status');
 const barEl = document.getElementById('bar');
 const fillEl = document.getElementById('fill');
@@ -242,7 +247,7 @@ function startAudio() {
   }
 }
 
-const worker = new Worker('./worker.js?v=4', { type: 'module' });
+const worker = new Worker('./worker.js?v=5', { type: 'module' });
 worker.onmessage = ({ data }) => {
   if (data.type === 'progress') {
     barEl.style.display = 'block';
@@ -261,7 +266,10 @@ worker.onmessage = ({ data }) => {
     barEl.style.display = 'none';
     setSpeaking(false);
     randomBtn.disabled = !allPresets.length;
+    voiceBtn.disabled = false;
     setStatus(`Ready (${(data.loadMs / 1000).toFixed(1)} s, ${data.memMB} MB RAM)`);
+  } else if (data.type === 'voice_loaded') {
+    setStatus(`Loaded voice: ${data.name}`);
   } else if (data.type === 'chunk') {
     if (data.id !== runId || !speaking) return;
     recorded.push(new Int16Array(data.pcm));
@@ -385,6 +393,22 @@ fetch('./presets.txt?v=3').then(r => r.ok ? r.text() : '').then(raw => {
 }).catch(() => {});
 
 worker.postMessage({ type: 'init' });
+
+async function applyVoiceFile(file) {
+  if (!ready || !file) return;
+  stop();
+  setStatus(`Loading ${file.name}…`);
+  const buf = await file.arrayBuffer();
+  worker.postMessage({ type: 'voice', buf, name: file.name }, [buf]);
+}
+voiceBtn.onclick = () => voiceInput.click();
+voiceInput.onchange = () => { applyVoiceFile(voiceInput.files[0]); voiceInput.value = ''; };
+cardEl.addEventListener('dragover', e => { e.preventDefault(); });
+cardEl.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer?.files?.[0];
+  if (f && f.name.endsWith('.voice')) applyVoiceFile(f);
+});
 </script>
 </body>
 </html>
