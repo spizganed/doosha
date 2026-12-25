@@ -4,7 +4,8 @@ usage: eval_decoder48.py ENC_DIR HOLDOUT_TXT CKPT [CKPT ...]   (CKPT "mimi" = st
 HOLDOUT_TXT lines: id <TAB> category [<TAB> text]. Scores are printed for all clips and per category.
 Prints one line per checkpoint: spectral convergence, log-magnitude, mel, phase, >12 kHz log-mag L1,\nhop-rate buzz vs the target (dB; 0 = as clean as the target), F0 error (median |cents| over frames voiced in
 both, pYIN), voiced/unvoiced mismatch rate, wideband PESQ (16 kHz), and flutter (4-25 Hz level error in steady
-voiced parts, dB RMS; heard as wobble). Needs librosa and pesq.
+voiced parts, dB RMS; heard as wobble). Scores of each clip go to
+CKPT.clips.json, same order, plus flutter over frames picked from the target. Needs librosa and pesq.
 """
 import json, sys, os
 import numpy as np, torch
@@ -42,15 +43,17 @@ def pitch_pesq(y, t):
     return cents, float(np.mean(vy != vt)), pesq(16000, t16, y16, "wb")
 
 
-def flutter_db(y, t, sr=48000):
-    """RMS of the 4-25 Hz part of the level difference (dB) to the target, over voiced frames with steady pitch."""
+def flutter_db(y, t, sr=48000, by_target=False):
+    """RMS of the 4-25 Hz part of the level difference (dB) to the target, over voiced frames with steady pitch.
+    by_target: pick the frames from the target, so that every checkpoint is judged on the same ones."""
     import librosa
     from scipy.signal import butter, resample_poly, sosfiltfilt
     band, slow, w = butter(4, [80, 8000], "bandpass", fs=sr, output="sos"), butter(2, [4, 25], "bandpass", fs=200, output="sos"), np.hanning(960)
     env = lambda x: 10 * np.log10(np.convolve(sosfiltfilt(band, x) ** 2, w / w.sum(), "same")[120::240] + 1e-9)  # 5 ms hop
     ey, et = env(y), env(t)
-    f0 = librosa.yin(resample_poly(y, 1, 3).astype(np.float32), fmin=120, fmax=450, sr=16000, frame_length=640, hop_length=80)[: len(ey)]
-    ok = (ey > ey.max() - 25) & (np.abs(np.gradient(1200 * np.log2(f0))) < 40)
+    m, em = (t, et) if by_target else (y, ey)
+    f0 = librosa.yin(resample_poly(m, 1, 3).astype(np.float32), fmin=120, fmax=450, sr=16000, frame_length=640, hop_length=80)[: len(ey)]
+    ok = (em > em.max() - 25) & (np.abs(np.gradient(1200 * np.log2(f0))) < 40)
     ok = np.convolve(ok, np.ones(21), "same") >= 21  # steady for 100 ms
     return float(np.sqrt(np.mean(sosfiltfilt(slow, ey - et)[ok] ** 2))) if ok.any() else np.nan
 
@@ -83,7 +86,7 @@ def main(enc, holdout, *ckpts):
             m = MimiRef()
         else:
             c = torch.load(ck, map_location="cpu"); m = Decoder48(**c.get("cfg", {})); m.load_state_dict(c["model"]); m.eval()
-        per = {}
+        per, clip = {}, {}
         with torch.no_grad():
             for r, cat in clips:
                 z = torch.from_numpy(np.array(z_all[r["f_off"]: r["f_off"] + r["frames"]], np.float32))[None]
@@ -95,6 +98,9 @@ def main(enc, holdout, *ckpts):
                 per.setdefault(cat, []).append([float(sc), float(lm), float(torch.nn.functional.l1_loss(mel(y), mel(t))),
                                                 float(phase_loss(ph, t)), float(hf_logmag(y, t)), b100, b200, cents, vuv, pq,
                                                 flutter_db(y[0].numpy(), t[0].numpy())])
+                clip[r["id"]] = [float(x) for x in per[cat][-1]] + [flutter_db(y[0].numpy(), t[0].numpy(), by_target=True)]
+        if ck != "mimi":
+            json.dump(clip, open(ck + ".clips.json", "w"))
         groups = {"ALL": [v for vs in per.values() for v in vs], **per}
         for g, vs in groups.items():
             a = np.nanmean(vs, 0)

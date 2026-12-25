@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doosha — Browser Voice Demo</title>
+<link rel="icon" href="./icon.png" type="image/png">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --fg: #14171c; --muted: #5a6472;
+    --border: #dde2ea; --accent: #2563eb; --accent-fg: #ffffff; --danger: #dc2626;
+    --chip: #eef2f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --card: #171c23; --fg: #edf0f5; --muted: #93a0b2;
+      --border: #28313e; --accent: #3b82f6; --accent-fg: #ffffff; --danger: #ef4444;
+      --chip: #222a35;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 40px;
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--fg);
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  header img { width: 48px; height: 48px; border-radius: 12px; }
+  h1 { margin: 0; font-size: 1.45rem; line-height: 1.2; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.92rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px;
+  }
+  textarea {
+    width: 100%; min-height: 140px; padding: 12px; resize: vertical;
+    font: inherit; font-size: 1.02rem; line-height: 1.45;
+    background: var(--bg); color: var(--fg);
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button, select {
+    font: inherit; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--chip); color: var(--fg); padding: 10px 14px;
+    cursor: pointer; min-height: 44px;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent); color: var(--accent-fg); border-color: transparent;
+    font-weight: 600; flex: 1 1 140px;
+  }
+  button.primary.stop { background: var(--danger); }
+  .status-wrap { margin-top: 14px; }
+  .status { font-size: 0.9rem; color: var(--muted); min-height: 1.3em; }
+  .bar {
+    height: 6px; background: var(--chip); border-radius: 99px;
+    overflow: hidden; margin-top: 6px; display: none;
+  }
+  .bar > div { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; user-select: none; }
+  .presets { margin-top: 10px; display: grid; gap: 10px; max-height: 320px; overflow-y: auto; }
+  .cat-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 4px 0; }
+  .preset-btn {
+    text-align: left; font-size: 0.9rem; padding: 8px 10px; min-height: 36px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    width: 100%;
+  }
+  .preset-btn:hover { border-color: var(--accent); }
+  footer {
+    margin-top: 22px; color: var(--muted); font-size: 0.84rem; line-height: 1.5;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="./icon.png" alt="Doosha">
+    <div>
+      <h1>Doosha</h1>
+      <p class="sub">48 kHz voice running locally in your browser via WebAssembly</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <textarea id="text" placeholder="Type or paste text to speak…">Build failed. Check the linker error first, then try again.</textarea>
+    <div class="row">
+      <button id="speak" class="primary" disabled>Loading…</button>
+      <button id="random" disabled>Random</button>
+      <button id="clear">Clear</button>
+      <button id="wav" disabled>WAV</button>
+    </div>
+    <div class="status-wrap">
+      <div id="status" class="status">Starting…</div>
+      <div id="bar" class="bar"><div id="fill"></div></div>
+    </div>
+    <details id="presetBox">
+      <summary>Presets</summary>
+      <div id="presets" class="presets"></div>
+    </details>
+  </section>
+
+  <footer>
+    Runs 100% on your device in WebAssembly SIMD — nothing is sent to a server.<br>
+    Built on <a href="https://github.com/kyutai-labs/pocket-tts" target="_blank" rel="noopener">Kyutai Pocket TTS</a>
+    and the <a href="https://datashare.ed.ac.uk/handle/10283/3443" target="_blank" rel="noopener">VCTK Corpus</a> (CC-BY 4.0).<br>
+    Code: Apache 2.0 (<a href="https://github.com/spizganed/doosha" target="_blank" rel="noopener">spizganed/doosha</a>).
+    Voice weights: CC-BY 4.0.
+  </footer>
+</main>
+
+<script type="module">
+const SR = 48000;
+const textEl = document.getElementById('text');
+const speakBtn = document.getElementById('speak');
+const randomBtn = document.getElementById('random');
+const clearBtn = document.getElementById('clear');
+const wavBtn = document.getElementById('wav');
+const statusEl = document.getElementById('status');
+const barEl = document.getElementById('bar');
+const fillEl = document.getElementById('fill');
+const presetsEl = document.getElementById('presets');
+const presetBox = document.getElementById('presetBox');
+
+let ready = false;
+let speaking = false;
+let runId = 0;
+let ctx = null;
+let node = null;
+let allPresets = [];
+let recorded = [];
+let pendingAudio = [];
+let audioReady = null;
+let lastStats = null;
+
+function setStatus(msg) { statusEl.textContent = msg; }
+
+function setSpeaking(on) {
+  speaking = on;
+  speakBtn.textContent = on ? 'Stop' : 'Speak';
+  speakBtn.classList.toggle('stop', on);
+  speakBtn.disabled = !ready;
+}
+
+function sendAudio(msg) {
+  if (node) {
+    if (msg.pcm) node.port.postMessage(msg, [msg.pcm.buffer]);
+    else node.port.postMessage(msg);
+  } else {
+    pendingAudio.push(msg);
+  }
+}
+
+function startAudio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.audioWorklet && !audioReady) {
+      audioReady = ctx.audioWorklet.addModule('./worklet.js').then(() => {
+        node = new AudioWorkletNode(ctx, 'doosha-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+        node.connect(ctx.destination);
+        node.port.onmessage = ({ data }) => {
+          if (data.type === 'ended' && speaking) {
+            setSpeaking(false);
+            if (lastStats) setStatus(lastStats);
+          }
+        };
+        for (const m of pendingAudio.splice(0)) sendAudio(m);
+      }).catch(() => {});
+    }
+  } else if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+}
+
+const worker = new Worker('./worker.js', { type: 'module' });
+worker.onmessage = ({ data }) => {
+  if (data.type === 'progress') {
+    barEl.style.display = 'block';
+    const mb = (data.loaded / 1048576).toFixed(1);
+    if (data.total) {
+      const tot = (data.total / 1048576).toFixed(1);
+      fillEl.style.width = Math.min(100, (100 * data.loaded / data.total)).toFixed(1) + '%';
+      setStatus(`Downloading voice… ${mb} / ${tot} MB`);
+    } else {
+      setStatus(`Downloading voice… ${mb} MB`);
+    }
+  } else if (data.type === 'status') {
+    setStatus(data.text);
+  } else if (data.type === 'ready') {
+    ready = true;
+    barEl.style.display = 'none';
+    setSpeaking(false);
+    randomBtn.disabled = !allPresets.length;
+    setStatus(`Ready (${(data.loadMs / 1000).toFixed(1)} s, ${data.memMB} MB RAM)`);
+  } else if (data.type === 'chunk') {
+    if (data.id !== runId || !speaking) return;
+    recorded.push(new Int16Array(data.pcm));
+    wavBtn.disabled = false;
+    sendAudio({ type: 'chunk', pcm: data.pcm });
+  } else if (data.type === 'done') {
+    if (data.id !== runId) return;
+    const sec = data.samples / SR;
+    if (sec > 0) {
+      const rtf = (data.genMs / 1000) / sec;
+      lastStats = `${sec.toFixed(1)} s audio · first sound ${data.firstMs} ms · ${(1 / Math.max(rtf, 1e-4)).toFixed(1)}× real-time`;
+      setStatus(lastStats);
+      if (node) sendAudio({ type: 'done' });
+      else setSpeaking(false);
+    } else {
+      setSpeaking(false);
+      setStatus('Nothing to speak.');
+    }
+  } else if (data.type === 'error') {
+    if (data.id !== undefined && data.id !== runId) return;
+    setSpeaking(false);
+    setStatus('Error: ' + data.message);
+  }
+};
+
+function stop() {
+  if (!speaking) return;
+  worker.postMessage({ type: 'stop', id: runId });
+  pendingAudio.length = 0;
+  node?.port.postMessage({ type: 'stop' });
+  setSpeaking(false);
+  setStatus('Stopped.');
+}
+
+function speak(txt) {
+  const s = txt.trim();
+  if (!ready || !s) return;
+  if (speaking) stop();
+  startAudio();
+  runId++;
+  recorded = [];
+  pendingAudio.length = 0;
+  lastStats = null;
+  wavBtn.disabled = true;
+  setSpeaking(true);
+  setStatus('Speaking…');
+  worker.postMessage({ type: 'speak', id: runId, text: s, seed: (Date.now() & 0x7fffffff) });
+}
+
+function makeWav(chunks) {
+  const total = chunks.reduce((a, c) => a + c.length, 0);
+  const buf = new ArrayBuffer(44 + total * 2);
+  const v = new DataView(buf);
+  const w = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + total * 2, true); w(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, total * 2, true);
+  const dst = new Int16Array(buf, 44);
+  let off = 0;
+  for (const c of chunks) { dst.set(c, off); off += c.length; }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+speakBtn.onclick = () => { if (speaking) stop(); else speak(textEl.value); };
+clearBtn.onclick = () => { stop(); textEl.value = ''; textEl.focus(); };
+randomBtn.onclick = () => {
+  if (!allPresets.length) return;
+  const cur = textEl.value.trim();
+  const pool = allPresets.length > 1 ? allPresets.filter(x => x !== cur) : allPresets;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  textEl.value = pick;
+  speak(pick);
+};
+wavBtn.onclick = () => {
+  if (!recorded.length) return;
+  const url = URL.createObjectURL(makeWav(recorded));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'doosha.wav'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+textEl.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && ready) { e.preventDefault(); speak(textEl.value); }
+});
+
+// Load presets
+fetch('./presets.txt').then(r => r.ok ? r.text() : '').then(raw => {
+  let box = null;
+  for (const line of raw.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.startsWith('# ')) {
+      const h = document.createElement('div');
+      h.className = 'cat-title';
+      h.textContent = t.slice(2);
+      presetsEl.appendChild(h);
+      box = presetsEl;
+    } else if (box) {
+      allPresets.push(t);
+      const b = document.createElement('button');
+      b.className = 'preset-btn';
+      b.textContent = t;
+      b.onclick = () => { textEl.value = t; presetBox.open = false; if (ready) speak(t); };
+      box.appendChild(b);
+    }
+  }
+  if (ready && allPresets.length) randomBtn.disabled = false;
+}).catch(() => {});
+
+worker.postMessage({ type: 'init' });
+</script>
+</body>
+</html>

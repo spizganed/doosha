@@ -1,0 +1,117 @@
+<p align="center">
+  <img src="assets/icon.svg" width="96" alt="Doosha">
+</p>
+
+<h1 align="center">Doosha</h1>
+
+<p align="center">
+  <b>Portable, zero-dependency 48 kHz neural text-to-speech in pure C.</b><br>
+  Runs locally on ARM64, x86_64, RISC-V, WebAssembly, Android, Linux, macOS, and Windows.
+</p>
+
+<p align="center">
+  <a href="https://spizganed.github.io/doosha/"><b>Try the Live Browser Demo (WebAssembly)</b></a>
+  · <a href="RECIPE.md">Training & Export Recipe</a>
+  · <a href="c/doosha.h">C API Header</a>
+</p>
+
+---
+
+## Highlights
+
+- **48 kHz studio-rate output** — custom 18.5M-param streaming ConvNeXt + iSTFT decoder (`Decoder48`) paired with Kyutai's 18M Pocket TTS FlowLM (1-step drifting head).
+- **Zero runtime dependencies** — pure C (`libc` + `libm`), no Python, no PyTorch, no ONNX Runtime.
+- **Any CPU architecture** — native ARM64 NEON (`<arm_neon.h>`), WebAssembly SIMD (`<wasm_simd128.h>`), and portable 128-bit vector C (`c/doosha_simd.h`) that auto-vectorizes to SSE/AVX/RVV/scalar.
+- **Streaming & low latency** — 80 ms frame streaming with cross-sentence KV context carry; ~91–151 ms time-to-first-audio on an Android phone, ~22 ms per 80 ms frame (~3.6× real-time) in WebAssembly.
+- **Single-file weights** — `model.bin` (~79 MB, mixed fp16/fp32) + `tokens.txt` (98 KB).
+
+---
+
+## Quickstart: C Library & CLI
+
+### Build the CLI
+```bash
+# Portable build (x86_64, RISC-V, Linux, macOS, MinGW/Clang on Windows)
+cc -O3 -ffast-math -Ic c/doosha.c c/doosha_cli.c -lm -o doosha
+
+# Native ARM64 NEON + fp16 + pthreads (Android / Apple Silicon / Linux ARM64)
+cc -O3 -ffast-math -march=armv8.2-a+fp16+fp16fml+dotprod -Ic c/doosha.c c/doosha_cli.c -lm -lpthread -o doosha
+```
+
+### Run it
+```bash
+./doosha model.bin tokens.txt out.wav "Build failed. Check the linker error first, then try again."
+```
+
+### Embed in C / C++ / Rust / Go / Swift / Zig / Python
+Only 5 functions in [`c/doosha.h`](c/doosha.h):
+
+```c
+#include "doosha.h"
+
+static int on_audio(const int16_t *pcm, int num_samples, void *userdata) {
+    // 48 kHz mono int16 PCM, streamed in 80 ms (3840-sample) chunks
+    return 0; // return non-zero to stop early
+}
+
+int main(void) {
+    Doosha *d = doosha_open("model.bin", "tokens.txt");
+    doosha_say(d, "Hello from literally any CPU.", 0, on_audio, NULL);
+    doosha_close(d);
+}
+```
+
+You can also load directly from memory buffers with `doosha_open_mem(...)` and clear cross-sentence context with `doosha_reset(d)`.
+
+---
+
+## Browser Demo (`web/`)
+
+Live demo: **https://spizganed.github.io/doosha/**
+
+- Compiles the exact same C engine to `doosha.wasm` (84 KB) with `clang --target=wasm32-wasi -O3 -msimd128`.
+- Streams 48 kHz PCM from a Web Worker (`web/worker.js`) into a real-time `AudioWorkletProcessor` (`web/worklet.js`).
+- Runs 100% locally in the browser—nothing is sent to any server.
+
+Build locally:
+```bash
+bash web/build.sh
+node web/test.mjs            # Node benchmark + web/dist/test.wav
+python3 -m http.server 8080 --directory web/dist
+```
+
+---
+
+## Android App & System TTS (`app/`)
+
+- Zero-Gradle Android build (`app/build.sh` invokes `javac`, `d8`, `aapt2`, `clang` directly).
+- Includes rich English text normalization (`Chat.java`, `Numbers.java`, `Text.java`, `res/raw/units.txt`) for numbers, units, currencies, code/paths, URLs, and chat slang.
+- Registers `DooshaTtsService` (`android.speech.tts.TextToSpeechService`), so any Android app or screen reader can select **Doosha** as the system TTS engine.
+
+```bash
+bash app/build.sh
+adb install -r app/build/doosha.apk
+```
+
+---
+
+## Repository Layout
+
+```text
+c/          Portable C library (doosha.h, doosha.c, doosha_simd.h) & CLI
+app/        Android demo app, system TTS service, native C engine, export.py
+web/        WebAssembly SIMD build, Web Worker, AudioWorklet, static demo page
+model/      PyTorch 48 kHz Decoder48 architecture, GAN trainer, and evaluator
+colab/      Colab GPU training scripts (pretraining, fine-tuning, FlowLM LoRA)
+data/       Holdout lists and dataset metadata
+assets/     Project icon (SVG & PNG)
+RECIPE.md   Full training, curation, and export recipe
+```
+
+---
+
+## Credits & Licenses
+
+- **Code:** Apache 2.0 (see [`LICENSE`](LICENSE)).
+- **Voice weights (`model.bin`):** CC-BY 4.0.
+- Built on [**Kyutai Pocket TTS**](https://github.com/kyutai-labs/pocket-tts) (18M English FlowLM + Mimi latent space) and trained on the [**VCTK Corpus**](https://datashare.ed.ac.uk/handle/10283/3443) (speaker `p307`, CC-BY 4.0).

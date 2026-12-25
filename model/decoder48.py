@@ -192,6 +192,72 @@ def lowband_loss(y, t, hz=6000, res=(1024, 2048, 4096)):
     return sc / len(res), pw / len(res)
 
 
+def flutter_loss(y, t, edges=(80, 500, 1500, 4000, 8000)):
+    """Wobble: the ~4-25 Hz part of the level difference (dB) to the target, L1, for the full 80-8000 Hz band and 4 sub-bands.
+    5 ms hop, 20 ms window as in eval flutter_db. Uses only frames where the target band stays within 25 dB of its peak and
+    above 0 dB (speech peaks near 38) for 100 ms. The filter is a difference of two Gaussian means over these frames alone,
+    so onsets and pauses cannot leak in."""
+    n, hop = 2048, 240
+    Y, T = _stft(y, n, hop, 960).abs() ** 2, _stft(t, n, hop, 960).abs() ** 2
+    k = [round(e * n / SR) for e in edges]
+    cut = [(k[0], k[-1])] + list(zip(k[:-1], k[1:]))
+    ey, et = (torch.stack([10 * torch.log10(P[:, a:b].sum(1) + 1e-2) for a, b in cut], 1).flatten(0, 1)[:, None] for P in (Y, T))  # [B * band, 1, frames]
+    on = (et > (et.amax(-1, keepdim=True) - 25).clamp(min=0)).to(et.dtype)
+    on = -F.max_pool1d(-on, 21, 1, 10)
+    x = torch.arange(-24, 25, device=y.device, dtype=et.dtype) * hop / SR
+    def mean(fc):  # Gaussian mean over the counted frames, -3 dB at fc Hz
+        g = torch.exp(-0.5 * (x * fc / 0.1325) ** 2)[None, None]
+        return F.conv1d((ey - et) * on, g, padding=24) / F.conv1d(on, g, padding=24).clamp(min=1e-3)
+    return ((mean(25) - mean(4)).abs() * on).sum() / on.sum().clamp(min=1)
+
+
+def phase_step_loss(y, t, hz=4000, hop=240):
+    """Pitch detail: how far the phase of each 0-4 kHz bin turns in 5 ms, against the target. Absolute phase is free.
+    1 - cos of the difference (turns back only past a 100 Hz error), weighted by the target magnitude ^ 0.5."""
+    k = NFFT * hz // SR + 1
+    Y, T = _stft(y, NFFT, hop, WIN)[:, :k], _stft(t, NFFT, hop, WIN)[:, :k]
+    w = (T[..., 1:].abs() * T[..., :-1].abs()) ** 0.25
+    Y, T = Y / Y.abs().clamp(min=1e-3), T / T.abs().clamp(min=1e-3)  # unit phasors; the floor bounds the gradient in silence
+    c = (Y[..., 1:] * Y[..., :-1].conj() * (T[..., 1:] * T[..., :-1].conj()).conj()).real
+    return (w * (1 - c)).sum() / w.sum().clamp(min=1e-6)
+
+
+def pump_loss(y, t):
+    """80 ms pumping: the level error (dB, 80-8000 Hz) averaged per 10 ms slot of the latent frame over the whole batch,
+    L1 around its mean. Each slot sees a different amount of future (ChunkDW), which bakes in a 12.5 Hz ripple.
+    Crops must start on a latent frame."""
+    ey, et = (10 * torch.log10((_stft(x, NFFT, HOP, WIN).abs()[:, 4:342] ** 2).sum(1) + 1e-2) for x in (y, t))
+    n = ey.shape[-1] // UP * UP
+    on = (et > (et.amax(-1, keepdim=True) - 25).clamp(min=0))[:, :n].to(et.dtype).reshape(-1, UP)
+    d = (ey - et)[:, :n].clamp(-10, 10).reshape(-1, UP)
+    p = (d * on).sum(0) / on.sum(0).clamp(min=1)
+    return (p - p.mean()).abs().mean()
+
+
+def buzz_loss(y, t, edges=(500, 1000, 2000, 4000, 8000, 16000)):
+    """Hop-rate buzz: the level error (dB) per octave averaged on 8 slots of the 10 ms hop over the whole batch, L1 around its
+    mean. The iSTFT output dips on a fixed place of every hop (ft_v6: 0.9 dB peak to peak in 1-8 kHz, real speech 0.2)."""
+    ey, et = (torch.stack([10 * torch.log10(P[:, round(a * 512 / SR):round(b * 512 / SR)].sum(1) + 1e-3) for a, b in zip(edges[:-1], edges[1:])], 1)
+              for P in (_stft(x, 512, HOP // 8, 240).abs() ** 2 for x in (y, t)))  # [B, band, frames]
+    n, c = ey.shape[-1] // 8 * 8, len(edges) - 1
+    fold = lambda x: x[..., :n].transpose(0, 1).reshape(c, -1, 8)
+    on = fold((et > (et.amax(-1, keepdim=True) - 25).clamp(min=-20)).to(et.dtype))
+    p = (fold(ey - et).clamp(-10, 10) * on).sum(1) / on.sum(1).clamp(min=1)
+    return (p - p.mean(1, keepdim=True)).abs().mean()
+
+
+def harm_loss(y, t):
+    """Metallic sound: noise between the 1-6 kHz harmonics. Spectral flatness error plus half the L1 of the level-free log
+    spectrum, only in frames where the target itself is clearly harmonic (flatness < -10 dB), so s and sh do not count."""
+    Y, T = (_stft(x, NFFT, HOP, WIN).abs()[:, 43:256] ** 2 + 1e-6 for x in (y, t))
+    by, bt = torch.log(Y), torch.log(T)
+    fy, ft = by.mean(1) - torch.log(Y.mean(1)), bt.mean(1) - torch.log(T.mean(1))
+    e = T.sum(1)
+    on = ((e > e.amax(-1, keepdim=True) * 3e-3) & (e > 1) & (ft < -2.3)).to(e.dtype)
+    comb = (by - by.mean(1, keepdim=True) - bt + bt.mean(1, keepdim=True)).abs().mean(1)
+    return (((fy - ft).abs() + 0.5 * comb) * on).sum() / on.sum().clamp(min=1)
+
+
 def mel_filters(sr=SR, n_fft=2048, n_mels=128):
     """Slaney-scale, Slaney-normalised mel filterbank (same as librosa.filters.mel defaults)."""
     import numpy as np

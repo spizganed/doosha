@@ -23,7 +23,7 @@ import argparse, json, math, os, threading, time
 import numpy as np
 import torch
 import subprocess, sys
-from decoder48 import FRAME, Decoder48, Discriminators, Mel, amp_dtype, d_loss, g_adv_loss, lowband_loss, mrstft_loss, phase_loss
+from decoder48 import FRAME, Decoder48, Discriminators, Mel, amp_dtype, buzz_loss, d_loss, g_adv_loss, flutter_loss, harm_loss, lowband_loss, mrstft_loss, phase_loss, phase_step_loss, pump_loss
 
 
 class Clips:
@@ -77,12 +77,18 @@ def main():
     ap.add_argument("--ctx-layers", type=int, help="add/override the latent-rate transformer (new keys start fresh)")
     ap.add_argument("--hier", action="store_true"); ap.add_argument("--mpd24", action="store_true")
     ap.add_argument("--lowband", help="SC,POW weights of the 0-6 kHz loss, e.g. 4.5,30")
+    ap.add_argument("--flutter", type=float, default=0, help="weight of the 4-25 Hz level loss (wobble)")
+    ap.add_argument("--phase-step", type=float, default=0, help="weight of the 0-4 kHz phase advance loss (pitch)")
+    ap.add_argument("--pump", type=float, default=0, help="weight of the 80 ms block level ripple loss")
+    ap.add_argument("--buzz", type=float, default=0, help="weight of the 10 ms hop level ripple loss")
+    ap.add_argument("--harm", type=float, default=0, help="weight of the 1-6 kHz harmonic clarity loss (metallic)")
     ap.add_argument("--val", help="held-out list (id<TAB>category) scored on every saved stepN.pt")
     ap.add_argument("--warm-train", default="ctx,up", help="modules trained during --warmup-steps")
     ap.add_argument("--mix", help="comma-separated batch share per --data dir")
     ap.add_argument("--exclude-ids"); ap.add_argument("--exclude-spk", default="")
     ap.add_argument("--steps", type=int, default=40000)
     ap.add_argument("--lr", type=float, default=2e-4)
+    ap.add_argument("--ramp", type=int, default=1000, help="linear LR ramp, steps")
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--seg", type=int, default=20, help="latent frames per example (20 = 1.6 s)")
     ap.add_argument("--hf-repo"); ap.add_argument("--hf-prefix", default="decoder48")
@@ -137,7 +143,7 @@ def main():
 
     scaler = torch.amp.GradScaler("cuda", enabled=bool(disc) and dev == "cuda" and amp_dtype() == torch.float16)
     rng = np.random.default_rng(step)
-    warm, t0, logs = 1000, time.time(), {}
+    warm, t0, logs = a.ramp, time.time(), {}
     while step < a.steps:
         warm_in = step < a.warmup_steps
         ramp = step + 1 - (0 if warm_in else a.warmup_steps)  # ramp again when the trunk unfreezes and the GAN starts
@@ -161,6 +167,10 @@ def main():
                 ws, wp = (float(x) for x in a.lowband.split(","))
                 lsc, lpw = lowband_loss(y, t)
                 terms.update(lb_sc=ws * lsc, lb_pow=wp * lpw); parts.update(lb_sc=lsc, lb_pow=lpw)
+            for k, w, f in (("flut", a.flutter, flutter_loss), ("pstep", a.phase_step, phase_step_loss),
+                            ("pump", a.pump, pump_loss), ("harm", a.harm, harm_loss), ("buzz", a.buzz, buzz_loss)):
+                if w:
+                    v = f(y, t); terms[k] = w * v; parts[k] = v
             loss = sum(terms.values())
             if (step + 1) % 100 == 0:  # which loss term drives the generator: gradient norm at the waveform
                 print("dL/dy " + " ".join(f"{k} {torch.autograd.grad(v, y, retain_graph=True)[0].norm():.3g}" for k, v in terms.items()), flush=True)
