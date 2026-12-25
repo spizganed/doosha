@@ -44,7 +44,8 @@ static int next(Eng*e,int16_t*pcm){float nz[32],in[32],o[8*HP];
   if(e->left<0&&e->n>=6&&s>-1)e->left=e->tail;if(e->left>=0&&e->left--==0)return 0;if(e->n>=e->max)return 0;
   int last=(e->left==0||e->n+1>=e->max);
   for(int i=0;i<32;i++)in[i]=e->z[i]*e->std[i]+e->mean[i];dm_step(e->d,in,o);if(bad(o,8*HP))return -1;
-  int a=e->n++?0:LAG;if(last){int fn=8*HP-a<1200?8*HP-a:1200;for(int i=0;i<fn;i++)o[8*HP-fn+i]*=(float)(fn-1-i)/fn;}
+  int a=e->n++?0:LAG;if(a){for(int i=0;i<240&&a+i<8*HP;i++)o[a+i]*=(float)i/240.f;}
+  if(last){int fn=8*HP-a<1200?8*HP-a:1200;for(int i=0;i<fn;i++)o[8*HP-fn+i]*=(float)(fn-1-i)/fn;}
   for(int i=a;i<8*HP;i++){float y=o[i]*32767;pcm[i-a]=y>32767?32767:y<-32768?-32768:(int16_t)lrintf(y);}return 8*HP-a;}
 #if !defined(__wasm__) && !defined(DOOSHA_NO_JNI)
 #define F(r,n) JNIEXPORT r JNICALL Java_com_spizganed_doosha_Engine_##n
