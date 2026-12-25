@@ -32,10 +32,10 @@ static Eng*build(const char*p,const char*end){
     if(e->v&&e->d&&!vm_state(e->v,x[1],e->T0)){e->emb=x[0];x[0]=0;memcpy(e->mean,x[2],128);memcpy(e->std,x[3],128);}else{drop(e);e=0;}}
   for(int i=0;i<NT;i++)free(t[i]);return e;}
 static void reset(Eng*e){e->v->T=e->T0;}
-static int start(Eng*e,const int*ids,int n,int tail,uint64_t seed){ // keeps prior sentence KV context when it fits, else resets to the voice prompt
+static int start(Eng*e,const int*ids,int n,int tail,uint64_t seed){ // reset to voice prompt on every sentence (FlowLM expects [voice, text, audio])
   if(n<1||e->T0+n+64>e->v->cap)return 0;for(int i=0;i<n;i++)if(ids[i]<0||ids[i]>=e->vocab)return 0;
   if(sysconf(_SC_NPROCESSORS_CONF)==8)vm_pin(e->v); // cores 4-7 are the big ones only on 8-core chips
-  float*x=malloc((size_t)n*D*4);if(!x)return 0;for(int i=0;i<n;i++)memcpy(x+(size_t)i*D,e->emb+(size_t)ids[i]*D,D*4);if(e->v->T+n+96>e->v->cap)e->v->T=e->T0;int r=vm_prefill(e->v,x,n);free(x);if(r)return 0;
+  float*x=malloc((size_t)n*D*4);if(!x)return 0;for(int i=0;i<n;i++)memcpy(x+(size_t)i*D,e->emb+(size_t)ids[i]*D,D*4);e->v->T=e->T0;int r=vm_prefill(e->v,x,n);free(x);if(r)return 0;
   dm_reset(e->d);e->n=0;e->left=-1;e->tail=tail;e->max=(int)((n/3.f+2)*12.5f);e->rng=seed?seed:1;return 1;}
 // One 80 ms frame. Returns samples written to pcm (0 = sentence done, -1 = broken numbers, stop).
 static int next(Eng*e,int16_t*pcm){float nz[32],in[32],o[8*HP];
