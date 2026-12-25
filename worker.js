@@ -28,9 +28,9 @@ async function fetchProgress(url, onProgress) {
 async function init() {
   const t0 = performance.now();
   const [wasmBuf, pieces, units] = await Promise.all([
-    fetch('./doosha.wasm').then(r => { if (!r.ok) throw new Error('wasm fetch failed'); return r.arrayBuffer(); }),
-    fetch('./tokens.txt').then(r => { if (!r.ok) throw new Error('tokens fetch failed'); return r.text(); }),
-    fetch('./units.txt').then(r => { if (!r.ok) throw new Error('units fetch failed'); return r.text(); }),
+    fetch('./doosha.wasm?v=3').then(r => { if (!r.ok) throw new Error('wasm fetch failed'); return r.arrayBuffer(); }),
+    fetch('./tokens.txt?v=3').then(r => { if (!r.ok) throw new Error('tokens fetch failed'); return r.text(); }),
+    fetch('./units.txt?v=3').then(r => { if (!r.ok) throw new Error('units fetch failed'); return r.text(); }),
   ]);
 
   const no = () => 0;
@@ -74,6 +74,8 @@ async function speak(id, raw, seed) {
   const tStart = performance.now();
   let firstMs = 0;
   let totalSamples = 0;
+  let frames = 0;
+  let synthMs = 0;
   eng.reset();
 
   for (let si = 0; si < parts.length; si++) {
@@ -83,26 +85,32 @@ async function speak(id, raw, seed) {
     if (!ids.length) continue;
     new Int32Array(eng.memory.buffer, eng.ids(), ids.length).set(ids);
     const tail = s.split(' ').length <= 4 ? 3 : 2;
+    const tp0 = performance.now();
     if (!eng.start(ids.length, tail, (seed + si) | 0)) {
       postMessage({ type: 'error', id, message: 'sentence too long for buffer' });
       return;
     }
+    synthMs += performance.now() - tp0;
 
     for (;;) {
       if (stopId === id) return;
+      const tf0 = performance.now();
       const n = eng.next();
+      const df = performance.now() - tf0;
       if (n < 0) { postMessage({ type: 'error', id, message: 'engine error' }); return; }
       if (!n) break;
+      synthMs += df;
+      frames++;
       if (!firstMs) firstMs = Math.round(performance.now() - tStart);
       totalSamples += n;
       const pcm = new Int16Array(eng.memory.buffer, eng.pcm(), n).slice();
-      postMessage({ type: 'chunk', id, pcm }, [pcm.buffer]);
+      postMessage({ type: 'chunk', id, pcm, firstMs, samples: totalSamples, synthMs: Math.round(synthMs), frames }, [pcm.buffer]);
       await new Promise(r => setTimeout(r, 0));
     }
   }
 
   if (stopId === id) return;
-  postMessage({ type: 'done', id, samples: totalSamples, genMs: Math.round(performance.now() - tStart), firstMs });
+  postMessage({ type: 'done', id, samples: totalSamples, genMs: Math.round(synthMs), firstMs, frames });
 }
 
 onmessage = async ({ data }) => {
