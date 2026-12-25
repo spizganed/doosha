@@ -1,0 +1,106 @@
+"""Clone any voice into a Doosha 48 kHz model.bin in seconds (zero training).
+
+Replaces only the precomputed voice-prompt KV cache tensor inside an existing
+Doosha `model.bin` using Pocket TTS's Mimi encoder + FlowLM prompt pass.
+
+Usage:
+    python tools/make_voice.py --base model.bin --out custom.bin --voice ref1.wav [ref2.wav ...]
+
+Requirements:
+    pip install pocket-tts soundfile scipy numpy pyloudnorm torch
+"""
+import argparse, os, struct
+import numpy as np, pyloudnorm as pyln, soundfile as sf, torch
+from scipy.signal import resample_poly
+from pocket_tts.models.tts_model import TTSModel
+
+MAGIC = 0x34485344  # "DSH4"
+KV_INDEX = 111 + 106 + 1  # 111 FlowLM + 106 Decoder48 + 1 token_embed -> kv is tensor #218
+
+
+def kv_of(state) -> np.ndarray:
+    """Extract (8, 2, T, 8, 64) KV cache array from Pocket TTS model_state."""
+    layers = sorted((k, v) for k, v in state.items() if "cache" in v)
+    out = []
+    for _, v in layers:
+        c = v["cache"]
+        t = int(v["current_end"].shape[0]) if hasattr(v.get("current_end"), "shape") else c.shape[2]
+        out.append(c[:, 0, :t].detach().cpu().float().numpy())
+    return np.stack(out, axis=0)
+
+
+def load_and_join(paths, gap_sec: float = 0.15) -> np.ndarray:
+    meter = pyln.Meter(48000)
+    rng = np.random.default_rng(0)
+    parts = []
+    for p in paths:
+        x, sr = sf.read(p, always_2d=False)
+        if x.ndim > 1:
+            x = x.mean(axis=-1)
+        x = x.astype(np.float64)
+        if sr != 48000:
+            x = resample_poly(x, 48000, sr)
+        x = x * 10 ** ((-23.0 - meter.integrated_loudness(x)) / 20.0)
+        env = np.convolve(np.abs(x), np.ones(480) / 480.0, "same")
+        idx = np.where(env > 0.01)[0]
+        if len(idx):
+            x = x[max(0, idx[0] - 4800) : idx[-1] + 4800].copy()
+        fade = min(720, len(x) // 4)
+        if fade > 0:
+            ramp = np.linspace(0.0, 1.0, fade)
+            x[:fade] *= ramp
+            x[-fade:] *= ramp[::-1]
+        parts.append(x)
+        if gap_sec > 0:
+            parts.append(rng.standard_normal(int(48000 * gap_sec)) * 10 ** (-72.0 / 20.0))
+    return np.concatenate(parts)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Swap the voice prompt inside a Doosha model.bin.")
+    ap.add_argument("--base", required=True, help="Input model.bin (e.g. from spizganed/doosha)")
+    ap.add_argument("--out", required=True, help="Output custom model.bin")
+    ap.add_argument("--voice", nargs="+", required=True, help="One or more 5-20 s reference audio files")
+    ap.add_argument("--gap", type=float, default=0.15, help="Quiet room-noise gap between clips in seconds")
+    args = ap.parse_args()
+
+    torch.set_grad_enabled(False)
+    wav48 = load_and_join(args.voice, gap_sec=args.gap)
+    wav24 = resample_poly(wav48, 1, 2).astype(np.float32)
+
+    m = TTSModel.load_model(language="english_18m_2026-10")
+    st = m.get_state_for_audio_prompt(torch.from_numpy(wav24)[None])
+    kv = kv_of(st).astype(np.float16).ravel()
+    assert np.isfinite(kv).all(), "non-finite KV values"
+
+    raw = open(args.base, "rb").read()
+    magic = struct.unpack_from("<i", raw, 0)[0]
+    assert magic == MAGIC, f"bad magic {magic:#x}, expected DSH4 ({MAGIC:#x})"
+
+    pos = 4
+    out = bytearray(struct.pack("<i", MAGIC))
+    idx = 0
+    replaced = False
+    while pos < len(raw):
+        ty, cnt = struct.unpack_from("<ii", raw, pos)
+        pos += 8
+        nbytes = cnt * (2 if ty else 4)
+        padded = (nbytes + 3) & ~3
+        if idx == KV_INDEX:
+            b = kv.tobytes()
+            out += struct.pack("<ii", 1, kv.size) + b + b"\0" * (-len(b) % 4)
+            replaced = True
+        else:
+            out += struct.pack("<ii", ty, cnt) + raw[pos : pos + padded]
+        pos += padded
+        idx += 1
+
+    assert replaced, f"input model.bin had only {idx} tensors (expected > {KV_INDEX})"
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    with open(args.out, "wb") as f:
+        f.write(out)
+    print(f"Wrote {args.out} ({len(out) >> 20} MB, {len(wav48)/48000:.1f} s prompt -> {kv.size // (8*2*8*64)} frames)")
+
+
+if __name__ == "__main__":
+    main()

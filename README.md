@@ -1,12 +1,5 @@
 <p align="center">
-  <img src="assets/icon.svg" width="96" alt="Doosha">
-</p>
-
-<h1 align="center">Doosha</h1>
-
-<p align="center">
-  <b>Portable, zero-dependency 48 kHz neural text-to-speech in pure C.</b><br>
-  Runs locally on ARM64, x86_64, RISC-V, WebAssembly, Android, Linux, macOS, and Windows.
+  <img src="assets/social-preview.png" width="760" alt="Doosha — 48 kHz Neural TTS in Pure C & WebAssembly">
 </p>
 
 <p align="center">
@@ -78,6 +71,27 @@ int main(void) {
 
 You can also load directly from memory buffers with `doosha_open_mem(...)` and clear cross-sentence context with `doosha_reset(d)`.
 
+### OpenAI-Compatible Local Server (Pure C, Zero Deps)
+Drop-in local `/v1/audio/speech` endpoint for Open WebUI, Home Assistant, SillyTavern, or scripts:
+
+```bash
+cc -O3 -ffast-math -Ic c/doosha.c c/doosha_serve.c -lm -lpthread -o doosha-serve
+./doosha-serve model.bin tokens.txt 8000
+
+curl -X POST http://127.0.0.1:8000/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -d '{"input":"Hello from local Doosha."}' \
+  -o out.wav
+```
+
+### Clone Your Own Voice (Zero Training)
+Swap the voice prompt inside any Doosha `model.bin` using 5–20 s of reference audio:
+
+```bash
+python tools/make_voice.py --base model.bin --out my_voice.bin --voice ref.wav
+./doosha my_voice.bin tokens.txt out.wav "Now speaking in my own 48 kHz voice."
+```
+
 ---
 
 ## Browser Demo (`web/`)
@@ -113,13 +127,14 @@ adb install -r app/build/doosha.apk
 ## Repository Layout
 
 ```text
-c/          Portable C library (doosha.h, doosha.c, doosha_simd.h) & CLI
+c/          Portable C library (doosha.h, doosha.c, doosha_simd.h), CLI & OpenAI HTTP server
+tools/      Custom voice cloning script (make_voice.py)
 app/        Android demo app, system TTS service, native C engine, export.py
 web/        WebAssembly SIMD build, Web Worker, AudioWorklet, static demo page
 model/      PyTorch 48 kHz Decoder48 architecture, GAN trainer, and evaluator
 colab/      Colab GPU training scripts (pretraining, fine-tuning, FlowLM LoRA)
 data/       Holdout lists and dataset metadata
-assets/     Project icon (SVG & PNG)
+assets/     Project icon (SVG & PNG) and social preview banner
 RECIPE.md   Full training, curation, and export recipe
 ```
 
