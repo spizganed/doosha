@@ -210,7 +210,7 @@ function startAudio() {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     if (ctx.audioWorklet && !audioReady) {
-      audioReady = ctx.audioWorklet.addModule('./worklet.js').then(() => {
+      audioReady = ctx.audioWorklet.addModule('./worklet.js?v=3').then(() => {
         node = new AudioWorkletNode(ctx, 'doosha-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
         node.connect(ctx.destination);
         node.port.onmessage = ({ data }) => {
@@ -227,7 +227,7 @@ function startAudio() {
   }
 }
 
-const worker = new Worker('./worker.js', { type: 'module' });
+const worker = new Worker('./worker.js?v=3', { type: 'module' });
 worker.onmessage = ({ data }) => {
   if (data.type === 'progress') {
     barEl.style.display = 'block';
@@ -251,13 +251,18 @@ worker.onmessage = ({ data }) => {
     if (data.id !== runId || !speaking) return;
     recorded.push(new Int16Array(data.pcm));
     wavBtn.disabled = false;
+    const sec = data.samples / SR;
+    const rtf = (data.synthMs / 1000) / Math.max(sec, 1e-4);
+    const msPerFrame = data.synthMs / Math.max(data.frames, 1);
+    setStatus(`Streaming ${sec.toFixed(1)} s · first sound ${data.firstMs} ms · ${(1 / Math.max(rtf, 1e-4)).toFixed(1)}× real-time (${msPerFrame.toFixed(0)} ms / 80 ms frame)`);
     sendAudio({ type: 'chunk', pcm: data.pcm });
   } else if (data.type === 'done') {
     if (data.id !== runId) return;
     const sec = data.samples / SR;
     if (sec > 0) {
       const rtf = (data.genMs / 1000) / sec;
-      lastStats = `${sec.toFixed(1)} s audio · first sound ${data.firstMs} ms · ${(1 / Math.max(rtf, 1e-4)).toFixed(1)}× real-time`;
+      const msPerFrame = data.genMs / Math.max(data.frames || 1, 1);
+      lastStats = `${sec.toFixed(1)} s audio · first sound ${data.firstMs} ms · ${(1 / Math.max(rtf, 1e-4)).toFixed(1)}× real-time (${msPerFrame.toFixed(0)} ms / 80 ms frame)`;
       setStatus(lastStats);
       if (node) sendAudio({ type: 'done' });
       else setSpeaking(false);

@@ -26,8 +26,19 @@
 - **48 kHz studio-rate output** — custom 18.5M-param streaming ConvNeXt + iSTFT decoder (`Decoder48`) paired with Kyutai's 18M Pocket TTS FlowLM (1-step drifting head).
 - **Zero runtime dependencies** — pure C (`libc` + `libm`), no Python, no PyTorch, no ONNX Runtime.
 - **Any CPU architecture** — native ARM64 NEON (`<arm_neon.h>`), WebAssembly SIMD (`<wasm_simd128.h>`), and portable 128-bit vector C (`c/doosha_simd.h`) that auto-vectorizes to SSE/AVX/RVV/scalar.
-- **Streaming & low latency** — 80 ms frame streaming with cross-sentence KV context carry; ~91–151 ms time-to-first-audio on an Android phone, ~22 ms per 80 ms frame (~3.6× real-time) in WebAssembly.
+- **Streaming & low latency** — 80 ms frame streaming (audio starts playing after the first ~1–2 frames, before the sentence finishes generating).
 - **Single-file weights** — `model.bin` (~79 MB, mixed fp16/fp32) + `tokens.txt` (98 KB).
+
+## Real-World Speed (Measured on an Android ARM64 Phone)
+
+All timings below are measured directly on a single phone (no GPU, no server):
+
+| Target | Cold Load | Time to First Sound | Speed (per 80 ms frame) | Real-Time Factor |
+|---|---:|---:|---:|---:|
+| **Android App (native ARM64 NEON, fp16)** | ~0.5 s | **91–151 ms** | ~15 ms | **~5× real-time** |
+| **Portable C CLI (ARM64 NEON)** | ~0.5 s | ~100 ms | ~18 ms | **~4.5× real-time** (`3.8 s` audio in `1.79 s` incl. load) |
+| **Portable C CLI (generic SIMD, 1 core)** | ~0.5 s | ~140 ms | ~35 ms | **~2.3× real-time** (`3.8 s` audio in `3.21 s` incl. load) |
+| **Browser (WebAssembly SIMD, 1 thread)** | ~0.4–1.1 s | **~50–150 ms** | **~22 ms** (median) | **~2.8–3.6× real-time** (~369 MB WASM RAM) |
 
 ---
 
