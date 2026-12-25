@@ -28,6 +28,6 @@ java -Xmx512m -cp "${CP%:}" org.teavm.cli.TeaVMRunner \
 
 # 3. Copy web UI + app assets into web/dist/
 cp index.html worker.js worklet.js dist/
-cp "$ROOT/app/build/assets/tokens.txt" "$ROOT/app/res/raw/units.txt" "$ROOT/app/res/raw/presets.txt" "$ROOT/app/res/drawable/icon.png" dist/
+cp "$ROOT/app/build/assets/tokens.txt" "$ROOT/app/res/raw/units.txt" "$ROOT/app/res/raw/presets.txt" "$ROOT/app/res/drawable/icon.png" "$ROOT/assets/icon.svg" dist/
 ln -sf "$ROOT/app/build/assets/model.bin" dist/model.bin
 ls -lh dist/

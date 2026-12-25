@@ -3,88 +3,133 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Doosha — Browser Voice Demo</title>
-<link rel="icon" href="./icon.png" type="image/png">
+<title>Doosha — 48 kHz On-Device Neural Voice</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
   :root {
-    --bg: #f6f7f9; --card: #ffffff; --fg: #14171c; --muted: #5a6472;
-    --border: #dde2ea; --accent: #2563eb; --accent-fg: #ffffff; --danger: #dc2626;
-    --chip: #eef2f7;
+    --bg: #111012; --bg2: #18161b; --card: #1d1a21; --fg: #f5f1f6; --muted: #a69cac;
+    --border: #2e2934; --pink: #f7b6d2; --rose: #b8336f; --danger: #e14b5a;
+    --chip: #27222d;
   }
-  @media (prefers-color-scheme: dark) {
+  @media (prefers-color-scheme: light) {
     :root {
-      --bg: #0f1216; --card: #171c23; --fg: #edf0f5; --muted: #93a0b2;
-      --border: #28313e; --accent: #3b82f6; --accent-fg: #ffffff; --danger: #ef4444;
-      --chip: #222a35;
+      --bg: #faf7fa; --bg2: #f3ecf3; --card: #ffffff; --fg: #19151c; --muted: #655b6d;
+      --border: #e6dbe6; --pink: #e57cad; --rose: #b8336f; --danger: #dc2626;
+      --chip: #f2eaf3;
     }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 20px 16px 40px;
-    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--fg);
+    margin: 0; padding: 28px 16px 48px;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(900px 420px at 50% -120px, rgba(184,51,111,0.22), transparent 65%), var(--bg);
+    color: var(--fg);
   }
-  main { max-width: 680px; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-  header img { width: 48px; height: 48px; border-radius: 12px; }
-  h1 { margin: 0; font-size: 1.45rem; line-height: 1.2; }
-  .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.92rem; }
+  main { max-width: 720px; margin: 0 auto; }
+  .hero { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
+  .hero img {
+    width: 68px; height: 68px; border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(184,51,111,0.28);
+    flex-shrink: 0;
+  }
+  .title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  h1 {
+    margin: 0; font-size: 1.9rem; line-height: 1.1; letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--pink), var(--rose));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .badge {
+    font-size: 0.76rem; font-weight: 600; padding: 3px 9px; border-radius: 99px;
+    background: rgba(184,51,111,0.16); color: var(--pink); border: 1px solid rgba(247,182,210,0.25);
+  }
+  @media (prefers-color-scheme: light) { .badge { color: var(--rose); border-color: rgba(184,51,111,0.25); } }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; }
+  .lore {
+    margin: 0 0 18px; padding: 12px 15px; border-radius: 12px;
+    background: var(--bg2); border: 1px solid var(--border);
+    color: var(--muted); font-size: 0.9rem; line-height: 1.5;
+  }
+  .lore b { color: var(--fg); }
   .card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 14px; padding: 16px;
+    border-radius: 16px; padding: 18px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.18);
   }
   textarea {
-    width: 100%; min-height: 140px; padding: 12px; resize: vertical;
-    font: inherit; font-size: 1.02rem; line-height: 1.45;
+    width: 100%; min-height: 144px; padding: 14px; resize: vertical;
+    font: inherit; font-size: 1.04rem; line-height: 1.5;
     background: var(--bg); color: var(--fg);
-    border: 1px solid var(--border); border-radius: 10px;
+    border: 1px solid var(--border); border-radius: 12px;
   }
-  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  textarea:focus { outline: 2px solid var(--rose); border-color: transparent; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  button, select {
-    font: inherit; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--chip); color: var(--fg); padding: 10px 14px;
-    cursor: pointer; min-height: 44px;
+  button {
+    font: inherit; border-radius: 11px; border: 1px solid var(--border);
+    background: var(--chip); color: var(--fg); padding: 10px 16px;
+    cursor: pointer; min-height: 44px; transition: transform 0.06s ease, border-color 0.12s ease;
   }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button:hover:not(:disabled) { border-color: var(--rose); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:disabled { opacity: 0.48; cursor: not-allowed; }
   button.primary {
-    background: var(--accent); color: var(--accent-fg); border-color: transparent;
-    font-weight: 600; flex: 1 1 140px;
+    background: linear-gradient(135deg, #d6558f, var(--rose));
+    color: #fff; border-color: transparent;
+    font-weight: 600; flex: 1 1 160px;
   }
   button.primary.stop { background: var(--danger); }
   .status-wrap { margin-top: 14px; }
-  .status { font-size: 0.9rem; color: var(--muted); min-height: 1.3em; }
+  .status { font-size: 0.88rem; color: var(--muted); min-height: 1.3em; }
   .bar {
     height: 6px; background: var(--chip); border-radius: 99px;
     overflow: hidden; margin-top: 6px; display: none;
   }
-  .bar > div { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear; }
-  details { margin-top: 14px; }
+  .bar > div {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--pink), var(--rose));
+    transition: width 0.12s linear;
+  }
+  details { margin-top: 16px; }
   summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; user-select: none; }
-  .presets { margin-top: 10px; display: grid; gap: 10px; max-height: 320px; overflow-y: auto; }
-  .cat-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 4px 0; }
+  .presets { margin-top: 10px; display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+  .cat-title {
+    font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--pink); margin: 6px 0 2px;
+  }
+  @media (prefers-color-scheme: light) { .cat-title { color: var(--rose); } }
   .preset-btn {
-    text-align: left; font-size: 0.9rem; padding: 8px 10px; min-height: 36px;
-    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-    width: 100%;
+    text-align: left; font-size: 0.9rem; padding: 8px 11px; min-height: 36px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 9px; width: 100%;
   }
-  .preset-btn:hover { border-color: var(--accent); }
+  .links {
+    display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px;
+    font-size: 0.88rem;
+  }
+  .links a, footer a { color: var(--pink); text-decoration: none; }
+  @media (prefers-color-scheme: light) { .links a, footer a { color: var(--rose); } }
+  .links a:hover, footer a:hover { text-decoration: underline; }
   footer {
-    margin-top: 22px; color: var(--muted); font-size: 0.84rem; line-height: 1.5;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 0.83rem; line-height: 1.55;
   }
-  footer a { color: var(--accent); text-decoration: none; }
-  footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <img src="./icon.png" alt="Doosha">
+  <header class="hero">
+    <img src="./icon.svg" alt="Doosha logo">
     <div>
-      <h1>Doosha</h1>
-      <p class="sub">48 kHz voice running locally in your browser via WebAssembly</p>
+      <div class="title-row">
+        <h1>Doosha</h1>
+        <span class="badge">48 kHz · Pure C / WASM</span>
+      </div>
+      <p class="sub">Zero-dependency neural voice running 100% locally in your browser</p>
     </div>
   </header>
+
+  <p class="lore">
+    <b>Why "Doosha"?</b> From Slavic <i>душа</i> (<i>dusha</i>) — <b>"soul"</b>.
+    Most small on-device voices sound cold, metallic, or robotic. Doosha is built to keep human warmth and natural presence in a tiny ~79 MB model that runs anywhere—phones, laptops, RISC-V boards, or right here in WebAssembly with no server.
+  </p>
 
   <section class="card">
     <textarea id="text" placeholder="Type or paste text to speak…">Build failed. Check the linker error first, then try again.</textarea>
@@ -99,17 +144,22 @@
       <div id="bar" class="bar"><div id="fill"></div></div>
     </div>
     <details id="presetBox">
-      <summary>Presets</summary>
+      <summary>Presets (177 test lines)</summary>
       <div id="presets" class="presets"></div>
     </details>
   </section>
 
+  <div class="links">
+    <a href="https://github.com/spizganed/doosha" target="_blank" rel="noopener">GitHub (C library, Android, Web)</a>
+    <a href="https://huggingface.co/spizganed/doosha" target="_blank" rel="noopener">Hugging Face Model</a>
+    <a href="https://github.com/spizganed/doosha/blob/main/RECIPE.md" target="_blank" rel="noopener">Training Recipe</a>
+  </div>
+
   <footer>
     Runs 100% on your device in WebAssembly SIMD — nothing is sent to a server.<br>
     Built on <a href="https://github.com/kyutai-labs/pocket-tts" target="_blank" rel="noopener">Kyutai Pocket TTS</a>
-    and the <a href="https://datashare.ed.ac.uk/handle/10283/3443" target="_blank" rel="noopener">VCTK Corpus</a> (CC-BY 4.0).<br>
-    Code: Apache 2.0 (<a href="https://github.com/spizganed/doosha" target="_blank" rel="noopener">spizganed/doosha</a>).
-    Voice weights: CC-BY 4.0.
+    and the <a href="https://datashare.ed.ac.uk/handle/10283/3443" target="_blank" rel="noopener">VCTK Corpus</a> (speaker p307, CC-BY 4.0).<br>
+    Code: Apache 2.0 · Voice weights: CC-BY 4.0.
   </footer>
 </main>
 
@@ -283,7 +333,6 @@ textEl.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && ready) { e.preventDefault(); speak(textEl.value); }
 });
 
-// Load presets
 fetch('./presets.txt').then(r => r.ok ? r.text() : '').then(raw => {
   let box = null;
   for (const line of raw.split('\n')) {

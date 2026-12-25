@@ -10,10 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://spizganed.github.io/doosha/"><b>Try the Live Browser Demo (WebAssembly)</b></a>
-  · <a href="RECIPE.md">Training & Export Recipe</a>
-  · <a href="c/doosha.h">C API Header</a>
+  <a href="https://huggingface.co/spaces/spizganed/doosha"><b>Try on Hugging Face Spaces</b></a>
+  · <a href="https://spizganed.github.io/doosha/">GitHub Pages Demo</a>
+  · <a href="https://huggingface.co/spizganed/doosha">HF Weights</a>
+  · <a href="RECIPE.md">Training Recipe</a>
+  · <a href="c/doosha.h">C API</a>
 </p>
+
+> **Why "Doosha"?** From Slavic *душа* (*dusha*) — **"soul"**. Built to sound like a warm, human voice with soul rather than a cold robotic TTS engine, in a tiny ~79 MB pure-C model that runs on any device.
 
 ---
 
