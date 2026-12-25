@@ -11,7 +11,7 @@ Requirements:
 """
 import argparse, os, struct
 import numpy as np, pyloudnorm as pyln, soundfile as sf, torch
-from scipy.signal import resample_poly
+from scipy.signal import butter, istft, resample_poly, sosfiltfilt, stft
 from pocket_tts.models.tts_model import TTSModel
 
 MAGIC = 0x34485344  # "DSH4"
@@ -30,9 +30,10 @@ def kv_of(state) -> np.ndarray:
     return np.stack(out, axis=0)
 
 
-def load_and_join(paths, gap_sec: float = 0.15) -> np.ndarray:
+def load_and_join(paths, gap_sec: float = 0.15, clean: bool = True) -> np.ndarray:
     meter = pyln.Meter(48000)
     rng = np.random.default_rng(0)
+    sos_hp = butter(4, 75, "hp", fs=48000, output="sos")
     parts = []
     for p in paths:
         x, sr = sf.read(p, always_2d=False)
@@ -41,19 +42,31 @@ def load_and_join(paths, gap_sec: float = 0.15) -> np.ndarray:
         x = x.astype(np.float64)
         if sr != 48000:
             x = resample_poly(x, 48000, sr)
+        if clean:
+            # 1. 75 Hz high-pass kills hum/rumble while keeping baritone F0
+            x = sosfiltfilt(sos_hp, x)
+            # 2. Gentle spectral noise gate (subtracts quietest 15% frame floor)
+            _, _, Z = stft(x, fs=48000, nperseg=1024, noverlap=768)
+            mag = np.abs(Z)
+            noise = np.percentile(mag, 15, axis=1, keepdims=True)
+            gain = np.clip((mag - 1.3 * noise) / (mag + 1e-9), 0.12, 1.0)
+            _, x = istft(Z * gain, fs=48000, nperseg=1024, noverlap=768)
         x = x * 10 ** ((-23.0 - meter.integrated_loudness(x)) / 20.0)
         env = np.convolve(np.abs(x), np.ones(480) / 480.0, "same")
-        idx = np.where(env > 0.01)[0]
+        thr = 0.025 if clean else 0.01
+        idx = np.where(env > thr)[0]
         if len(idx):
-            x = x[max(0, idx[0] - 4800) : idx[-1] + 4800].copy()
-        fade = min(720, len(x) // 4)
+            lead = 1440 if clean else 4800
+            trail = 2400 if clean else 4800
+            x = x[max(0, idx[0] - lead) : idx[-1] + trail].copy()
+        fade = min(1200 if clean else 720, len(x) // 4)
         if fade > 0:
             ramp = np.linspace(0.0, 1.0, fade)
             x[:fade] *= ramp
             x[-fade:] *= ramp[::-1]
         parts.append(x)
         if gap_sec > 0:
-            parts.append(rng.standard_normal(int(48000 * gap_sec)) * 10 ** (-72.0 / 20.0))
+            parts.append(rng.standard_normal(int(48000 * gap_sec)) * 10 ** (-78.0 / 20.0))
     return np.concatenate(parts)
 
 
@@ -63,13 +76,14 @@ def main():
     ap.add_argument("--out", required=True, help="Output custom model.bin or .voice file")
     ap.add_argument("--voice", nargs="+", required=True, help="One or more 5-20 s reference audio files")
     ap.add_argument("--voice-only", action="store_true", help="Write a compact standalone .voice (DV01) file instead of a full model.bin")
+    ap.add_argument("--no-clean", action="store_true", help="Skip 75 Hz high-pass and spectral noise reduction on reference audio")
     ap.add_argument("--gap", type=float, default=0.15, help="Quiet room-noise gap between clips in seconds")
     args = ap.parse_args()
     if not args.voice_only and not args.base:
         ap.error("--base is required unless --voice-only is set")
 
     torch.set_grad_enabled(False)
-    wav48 = load_and_join(args.voice, gap_sec=args.gap)
+    wav48 = load_and_join(args.voice, gap_sec=args.gap, clean=not args.no_clean)
     wav24 = resample_poly(wav48, 1, 2).astype(np.float32)
 
     m = TTSModel.load_model(language="english_18m_2026-10")
