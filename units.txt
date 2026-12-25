@@ -1,0 +1,210 @@
+# symbol|singular|plural. Case matters: MB is not Mb.
+kg|kilogram
+g|gram
+mg|milligram
+µg|microgram
+μg|microgram
+mcg|microgram
+t|ton
+lb|pound
+lbs|pound
+oz|ounce
+fl oz|fluid ounce
+km|kilometer
+m|meter
+dm|decimeter
+cm|centimeter
+mm|millimeter
+µm|micrometer
+μm|micrometer
+nm|nanometer
+mi|mile
+nmi|nautical mile
+ft|foot|feet
+yd|yard
+yds|yard
+in|inch|inches
+ly|light-year
+sq ft|square foot|square feet
+sq m|square meter
+sq mi|square mile
+sq km|square kilometer
+cu ft|cubic foot|cubic feet
+ft²|square foot|square feet
+m²|square meter
+m2|square meter
+km²|square kilometer
+km2|square kilometer
+cm²|square centimeter
+mm²|square millimeter
+mi²|square mile
+ha|hectare
+m³|cubic meter
+m3|cubic meter
+cm³|cubic centimeter
+cc|C C|C C
+l|liter
+L|liter
+dl|deciliter
+dL|deciliter
+cl|centiliter
+cL|centiliter
+ml|milliliter
+mL|milliliter
+µL|microliter
+gal|gallon
+qt|quart
+tbsp|tablespoon
+tsp|teaspoon
+B|byte
+kB|kilobyte
+KB|kilobyte
+MB|megabyte
+GB|gigabyte
+TB|terabyte
+PB|petabyte
+EB|exabyte
+KiB|kibibyte
+MiB|mebibyte
+GiB|gibibyte
+TiB|tebibyte
+Kb|kilobit
+kb|kilobit
+Mb|megabit
+Gb|gigabit
+kB/s|kilobyte per second|kilobytes per second
+KB/s|kilobyte per second|kilobytes per second
+MB/s|megabyte per second|megabytes per second
+GB/s|gigabyte per second|gigabytes per second
+TB/s|terabyte per second|terabytes per second
+kbps|kilobit per second|kilobits per second
+Kbps|kilobit per second|kilobits per second
+Mbps|megabit per second|megabits per second
+Gbps|gigabit per second|gigabits per second
+Tbps|terabit per second|terabits per second
+Mbit/s|megabit per second|megabits per second
+Gbit/s|gigabit per second|gigabits per second
+ns|nanosecond
+µs|microsecond
+μs|microsecond
+us|microsecond
+ms|millisecond
+s|second
+sec|second
+secs|second
+min|minute
+mins|minute
+h|hour
+hr|hour
+hrs|hour
+d|day
+wk|week
+wks|week
+mo|month
+yr|year
+yrs|year
+y/o|year old|years old
+Hz|hertz|hertz
+kHz|kilohertz|kilohertz
+MHz|megahertz|megahertz
+GHz|gigahertz|gigahertz
+THz|terahertz|terahertz
+mW|milliwatt
+W|watt
+kW|kilowatt
+MW|megawatt
+GW|gigawatt
+TW|terawatt
+Wh|watt-hour
+kWh|kilowatt-hour
+MWh|megawatt-hour
+GWh|gigawatt-hour
+TWh|terawatt-hour
+mV|millivolt
+V|volt
+kV|kilovolt
+µA|microamp
+mA|milliamp
+A|amp
+mAh|milliamp hour
+Ah|amp hour
+Ω|ohm
+Ω|ohm
+kΩ|kiloohm
+MΩ|megaohm
+pF|picofarad
+nF|nanofarad
+µF|microfarad
+J|joule
+kJ|kilojoule
+MJ|megajoule
+cal|calorie
+kcal|kilocalorie
+eV|electron volt
+keV|kilo-electron volt
+MeV|mega-electron volt
+GeV|giga-electron volt
+N|newton
+kN|kilonewton
+Nm|newton meter
+Pa|pascal
+hPa|hectopascal
+kPa|kilopascal
+MPa|megapascal
+GPa|gigapascal
+bar|bar|bar
+mbar|millibar
+psi|P S I|P S I
+atm|atmosphere
+mmHg|millimeter of mercury|millimeters of mercury
+hp|horsepower|horsepower
+rpm|R P M|R P M
+bpm|beat per minute|beats per minute
+wpm|word per minute|words per minute
+lm|lumen
+lx|lux|lux
+nits|nit
+mol|mole
+mSv|millisievert
+dB|decibel
+dBA|decibel
+px|pixel
+dpi|D P I|D P I
+ppi|P P I|P P I
+MP|megapixel
+fps|frame per second|frames per second
+FPS|frame per second|frames per second
+tok/s|token per second|tokens per second
+it/s|iteration per second|iterations per second
+s/it|second per iteration|seconds per iteration
+req/s|request per second|requests per second
+ppm|part per million|parts per million
+ppb|part per billion|parts per billion
+bps|basis point
+mph|mile per hour|miles per hour
+mpg|mile per gallon|miles per gallon
+km/h|kilometer per hour|kilometers per hour
+kph|kilometer per hour|kilometers per hour
+kmh|kilometer per hour|kilometers per hour
+km/s|kilometer per second|kilometers per second
+m/s|meter per second|meters per second
+m/s²|meter per second squared|meters per second squared
+ft/s|foot per second|feet per second
+kn|knot
+g/L|gram per liter|grams per liter
+mg/L|milligram per liter|milligrams per liter
+mg/dL|milligram per deciliter|milligrams per deciliter
+mg/kg|milligram per kilogram|milligrams per kilogram
+g/cm³|gram per cubic centimeter|grams per cubic centimeter
+kg/m³|kilogram per cubic meter|kilograms per cubic meter
+W/m²|watt per square meter|watts per square meter
+°C|degree Celsius|degrees Celsius
+° C|degree Celsius|degrees Celsius
+℃|degree Celsius|degrees Celsius
+°F|degree Fahrenheit|degrees Fahrenheit
+° F|degree Fahrenheit|degrees Fahrenheit
+℉|degree Fahrenheit|degrees Fahrenheit
+°|degree
+%|percent|percent
+‰|per mille|per mille
+pp|percentage point

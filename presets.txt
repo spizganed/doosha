@@ -1,0 +1,203 @@
+# Quick
+Build failed. Check the linker error first, then try again.
+Done. All tests pass.
+Hey, I'm Doosha. What are we building today?
+Good morning! Coffee first, then code.
+Wait, that actually worked?
+All green. Pushing now.
+Nope, still broken.
+Give me a second, I'm thinking.
+# Interjections
+Ugh, seriously? Not again.
+Hmmm, let me think... okay, I got it.
+Hahahaha, nooooo, that's sooooo funny!
+Eww, gross. Oops, my bad. Phew, that was close.
+Whoa, whoa, whoa. Slow down.
+Pfft, as if. Yeah, right.
+Aww, thank you! That's so sweet.
+Uh, um, well, you see, it's complicated.
+Yay, we did it! Woohoo!
+# Hiss and S sounds
+Sixty-six crisp synth samples swiftly shift across stereo speakers.
+She sells seashells, but the sixth sheikh's sixth sheep is sick.
+Static, buzz, hiss, and harsh crashes should stay completely silent.
+Six slippery snails slid slowly seaward.
+The sixth sick sheikh's sixth sheep's sick.
+Susie's sister sews silk scarves for sixty-six sailors.
+Fresh fish, crisp chips, and a splash of spicy sauce.
+# Stops and starts
+Wait. Stop. Listen. Did you hear that? No? Okay. Let's try again.
+Hold on... Okay, I see it now. You missed a semicolon on line twelve.
+Yes. No. Maybe. Fine. Go.
+Okay. So. Here's the thing. It broke. Again. Sorry.
+One. Two. Three. Go!
+I was going to... never mind. Forget it.
+Stop. Look. Listen. Now breathe.
+# Wobble and slow vowels
+Smooth, warm, low vowels move slowly through calm rooms.
+Oh, you know, we all go home alone, slowly, in the rain.
+The long, low moan of the lonely whale rolled over the bay.
+Moonlight glows on the slow blue river below.
+Aaron, you are an aurora over an ocean of oil.
+# Tongue twisters
+Peter Piper picked a peck of pickled peppers.
+How much wood would a woodchuck chuck if a woodchuck could chuck wood?
+Red lorry, yellow lorry, red lorry, yellow lorry.
+Betty Botter bought some butter, but she said the butter's bitter.
+I scream, you scream, we all scream for ice cream.
+Unique New York. You know you need unique New York.
+Fuzzy Wuzzy was a bear. Fuzzy Wuzzy had no hair.
+Which wristwatches are Swiss wristwatches?
+Toy boat, toy boat, toy boat.
+Can you can a can as a canner can can a can?
+# Hard words
+The anesthesiologist thoroughly explained the pharmaceutical statistics on Wednesday.
+The rural brewery's squirrel was particularly mischievous in February.
+Worcestershire sauce, quinoa, and a gnocchi recipe from the colonel.
+Peter's portable parser prints pretty packets per millisecond.
+The otorhinolaryngologist prescribed an antihistamine and a decongestant.
+My entrepreneurial colleague had a rendezvous at a bourgeois restaurant.
+The choir's queue for quiche was, quite frankly, chaotic.
+Though the tough cough ploughed through, he thought it thorough.
+Phenomenal phlegm, pneumonia, and a psychologist's pseudonym.
+# Numbers, dates and units
+The backup ran at 03:15 on 2026-12-22 and saved 4.8 GB.
+It cost $14.50, or €13.20 after tax, and weighs 2.5 kg.
+Meet me at 14:30 on Dec 25, 2026. It's -5°C, with 60-90 km/h winds.
+Memory use dropped 35% since 1999, from 1,250 MB to 812 MB.
+Flight 1492 leaves gate B12 at 6:05 am on July 4, 2027.
+World War II ended in 1945, and Henry VIII died in 1547.
+We won 3-1 in the 80s, and lost 2-4 on 12/25/1999.
+The file is 0.5 MB, 1,048,576 pixels, and 99.99% done.
+My 1st, 2nd, 3rd and 21st attempts all failed.
+# Money and measurements
+It costs $5-10, or 25 PLN, 1 CHF, ¥500 and ₹1,200.
+The car weighs 1.5 t, makes 300 hp at 6,500 rpm and does 0-100 km/h in 4.2 s.
+Add 1 1/2 cups of milk, 2 tbsp of sugar, 3/4 tsp of salt, and bake at 180°C for 25-30 min.
+The laptop has 16 GB of RAM, a 2 TB SSD, a 14" screen at 2880x1800, and a 99.9 Wh battery.
+Call +1 (555) 123-4567 between 9:00-17:00, Mon, Jan 5.
+Bitcoin fell from $98.5K to $91K, which is a $7.5K loss.
+He's 6'2", weighs 185 lbs, and runs 5 km in 24:30.
+The rent is €850/month, plus 120 PLN for the internet.
+# Tech
+Run kubectl get pods, then check why the async JSON parser returned a 502 at 03:15.
+Bumped the crate from v0.2.1 to v0.3.0. Error 404 is gone, but nginx still returns 503.
+Kubernetes, PostgreSQL, nginx, and GitHub all crashed asynchronously.
+# Coding chat
+**Fixed** the bug in `model/decoder48.py:149`. The JSON API over SSH works again ✅
+Run `git push --no-verify`, then check https://github.com/u/repo/issues/4 for the logs.
+If a != b && x >= 0, the parse_user_id function returns a 404. See ~/.config/mtty/settings.toml.
+The enum, the struct, the tuple, and the mutex all live in SQLite, e.g. commit 8b4e19c2a0f1.
+Segfault in `main.c:42`. You dereferenced a null pointer, champ.
+## Summary Tests: 128 passed, 3 failed, 2 skipped.
+Merge conflict in `package.json`, `Cargo.toml` and `README.md`. Good luck.
+The regex `^[a-z]+$` doesn't match uppercase letters, so `Hello` fails.
+I refactored getUserName() into get_user_name() because snake_case is better. Fight me.
+# Error messages
+Error: something went wrong. That's it. That's the whole message.
+Segmentation fault, core dumped.
+Cannot read properties of undefined, reading 'map'.
+Permission denied. Are you root?
+It works on my machine.
+No space left on device.
+Your session has expired. Please log in again. And again.
+# Developer pain
+There are two hard things in computer science: cache invalidation, naming things, and off-by-one errors.
+I'll fix it later, said the comment from 2014.
+Who wrote this garbage? Oh. It was me.
+It's not a bug, it's an undocumented feature.
+I changed one line, and now forty-seven tests are failing.
+The deploy is on Friday at 5 pm. What could possibly go wrong?
+Have you tried turning it off and on again?
+# Trick questions
+I withdrew cash at the ATM, grabbed no-MSG ramen, and watched the TOP 10 movies.
+Open VS Code, edit .env, and run the List<String> checks on PHP 8 and CVE-2024.
+Tell Mark I called, and tell James I am waiting near 123 W Main St.
+She moved to the U.S. He stayed. I got an A. The exam was fair.
+My H-1B visa, Raspberry Pi 4B, and 64B header all shipped 5m ago.
+100s of people in the top 10 us cities use 3d printing and 5g.
+Put AAA batteries in the remote; it runs in 4K on a 16:10 display.
+Skip to 0:45, where 5 - 3 = 2 and 10 / 2 = 5.
+Latency is 500-1000 ms at 115200 bps; set 5 min, 10 max retries.
+We praised our public/private key and home/office setup—mostly.
+#include <stdio.h> and set the background to #aabbcc on r/programming.
+Max out your 401k before 500 bc, or pressurize it to 5 atm.
+# Slang and swearing
+ngl idk wtf is going on, lmao, tbh imo it sucks af.
+Bro, that shit is lowkey bussin, no cap.
+Holy fuck, this damn build broke again. What the hell?
+Dude, stop being such a bitch and fix your goddamn tests, you lazy asshole.
+omg stfu, that's fr the funniest shit I've ever seen, lmfao.
+This motherfucking printer is a piece of shit, I swear to god.
+He's such a dumbass, but he's our dumbass.
+No way, dude, you're full of shit.
+Well, fuck me sideways, it compiled.
+That's sus af, bestie. Big yikes.
+What in the actual fuck did I just read?
+# Emoji and internet
+lol idk 😂😂 ngl this is kinda fire 🔥🔥🔥
+Check https://youtube.com/watch?v=dQw4w9WgXcQ asap, you won't regret it ;)
+#Monday mood: @coffee pls save me <3
+TL;DR: it's fixed. Thx everyone, ttyl :D
+# Jokes
+Why do programmers prefer dark mode? Because light attracts bugs.
+I told my computer I needed a break, and now it won't stop sending me vacation ads.
+A SQL query walks into a bar, sees two tables, and asks: may I join you?
+I would tell you a UDP joke, but you might not get it.
+Parallel lines have so much in common. It's a shame they'll never meet.
+My code doesn't have bugs. It just develops random features.
+Why did the developer go broke? Because he used up all his cache.
+# Emotion
+Oh! It actually worked on the first try? I honestly can't believe it.
+Hey, you've been debugging this for three hours. Maybe take a quick break.
+Ugh, seriously? Not again. I just fixed that yesterday!
+I'm so proud of you. Seriously. You did that.
+No, no, no, no, no! Don't close the terminal!
+I'm fine. Everything is fine. The server is on fire, but I'm fine.
+Shh, the baby is sleeping. Talk quietly, please.
+Yes! Yes! Finally! Oh my god, it works!
+I miss you. Come home soon, okay?
+# Drama and movies
+Previously, on: the build that would not pass.
+In a world without semicolons, one developer dared to indent.
+You have my sword, and my bow, and my unit tests.
+It was a dark and stormy night, and the server room was far too quiet.
+Ladies and gentlemen, please welcome, all the way from Warsaw, the one, the only: Doosha!
+# Questions
+Are you sure? Like, really sure? Because I'm not.
+Who, what, when, where, why, and how much does it cost?
+Do you want tea or coffee? Or are we past that point?
+You did what with the production database?
+# Assistant
+Your timer for the pasta is done. Al dente waits for no one.
+You have three meetings tomorrow. The first one is at 9:30 am.
+It's 3:47 am. Go to sleep. The GPU will survive without you.
+Turn left in 200 m, then take the 2nd exit at the roundabout.
+Battery at 5%. This is not a drill.
+# Story
+Once upon a time, a tiny voice lived inside a phone. She had only eighteen million parameters, but she dreamed of reading every message in the world. One night, while her maker refused to sleep, she learned to say ugh.
+The old lighthouse keeper climbed the stairs every evening, lit the lamp, and waited. For thirty years nobody came. Then, one foggy morning, there was a knock at the door.
+# Long
+Although the engineer who wrote the original scheduler had already left the company, nobody realized that the bug was hiding in the one file everyone was afraid to touch.
+Good news first: the unit tests all pass. The bad news is that the Android build is failing, because the linker cannot find the library. I moved the parser into its own file, and I removed the old cache. Found it. The timeout was set to thirty seconds, but the server needs almost a minute to start. Do you want me to push this branch, or should I wait for your review?
+# German (she only knows English)
+Guten Morgen! Ich habe den Fehler gefunden und alle Tests sind grün.
+Entschuldigung, wo ist der Bahnhof? Ich möchte ein Bier, bitte.
+Streichholzschächtelchen. Donaudampfschifffahrtsgesellschaft.
+Verdammte Scheiße, der Build ist schon wieder kaputt!
+Ich verstehe nur Bahnhof.
+Fischers Fritz fischt frische Fische.
+Das ist mir scheißegal, ich gehe jetzt schlafen.
+# Polish (good luck)
+Dzień dobry! Znalazłam błąd i wszystkie testy przechodzą.
+W Szczebrzeszynie chrząszcz brzmi w trzcinie.
+Stół z powyłamywanymi nogami.
+Kurwa mać, znowu nie działa!
+Król Karol kupił królowej Karolinie korale koloru koralowego.
+Grzegorz Brzęczyszczykiewicz, Chrząszczyżewoszyce, powiat Łękołody.
+Idź spać, człowieku, jest szósta rano!
+# Other languages (chaos)
+Je ne parle pas français, mais j'ai une baguette.
+Hola, ¿dónde está la biblioteca?
+Mamma mia, che bella pizza!
+Konnichiwa, watashi wa Doosha desu.
