@@ -74,6 +74,7 @@ async function speak(id, raw, seed) {
   const tStart = performance.now();
   let firstMs = 0;
   let totalSamples = 0;
+  eng.reset();
 
   for (let si = 0; si < parts.length; si++) {
     if (stopId === id) return;
