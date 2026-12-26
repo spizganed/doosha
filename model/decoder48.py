@@ -258,6 +258,32 @@ def harm_loss(y, t):
     return (((fy - ft).abs() + 0.5 * comb) * on).sum() / on.sum().clamp(min=1)
 
 
+def presence_loss(y, t, lo=2000, hi=5000):
+    """2-5 kHz presence & consonant clarity: power-compressed magnitude L1 plus active-frame band-level dB L1
+    (scaled by 0.1). Prevents the 2-5 kHz dip (-0.5 to -1.1 dB) that makes voices sound slightly veiled."""
+    k0, k1 = round(lo * NFFT / SR), round(hi * NFFT / SR) + 1
+    Y, T = _stft(y, NFFT, HOP, WIN).abs()[:, k0:k1], _stft(t, NFFT, HOP, WIN).abs()[:, k0:k1]
+    pw = F.l1_loss((Y + 1e-3) ** 0.3, (T + 1e-3) ** 0.3)
+    ey = 10 * torch.log10((Y ** 2).sum(1) + 1e-3)
+    et = 10 * torch.log10((T ** 2).sum(1) + 1e-3)
+    on = (et > (et.amax(-1, keepdim=True) - 25).clamp(min=-10)).to(et.dtype)
+    db = ((ey - et).abs() * on).sum() / on.sum().clamp(min=1)
+    return pw + 0.1 * db
+
+
+def hiss_cap_loss(y, t, edges=(10000, 13000, 16000, 20000, 24000)):
+    """One-sided >10 kHz spectral-envelope hiss cap: penalizes excess dB energy above the target across
+    4 high-frequency sub-bands (both during speech and pauses) without pushing energy up when below target."""
+    Py, Pt = _stft(y, NFFT, HOP, WIN).abs() ** 2, _stft(t, NFFT, HOP, WIN).abs() ** 2
+    loss = 0.0
+    for a, b in zip(edges[:-1], edges[1:]):
+        k0, k1 = round(a * NFFT / SR), min(round(b * NFFT / SR) + 1, BINS)
+        ey = 10 * torch.log10(Py[:, k0:k1].sum(1) + 1e-3)
+        et = 10 * torch.log10(Pt[:, k0:k1].sum(1) + 1e-3)
+        loss = loss + F.relu(ey - et).mean()
+    return loss / (len(edges) - 1)
+
+
 def mel_filters(sr=SR, n_fft=2048, n_mels=128):
     """Slaney-scale, Slaney-normalised mel filterbank (same as librosa.filters.mel defaults)."""
     import numpy as np

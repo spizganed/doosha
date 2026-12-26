@@ -27,7 +27,7 @@
 | Upstream Pocket TTS | 24 kHz | ~100 MB | Python + PyTorch | Python only | Yes |
 | XTTS / Chatterbox / Orpheus | 24 kHz | 2–16 GB | PyTorch + CUDA GPU | Needs desktop/cloud GPU | Yes |
 
-*Honest trade-off:* multi-gigabyte GPU models still win on dramatic acting/laughs and 20+ languages. Doosha is built for the opposite end: **maximum 48 kHz voice quality per megabyte, embeddable as a single C file anywhere.**
+*Honest trade-off:* Doosha currently ships **one default voice (`p307`) and one language (English)**, while multi-gigabyte GPU models still win on dramatic acting/laughs and 20+ languages. Because the entire model is a **single `<100 MB` (~79 MB) swappable file** (plus tiny runtime `.voice` files for zero-shot cloning), you can drop in new voices, upgraded decoders, or future languages later without changing the engine.
 
 ---
 
@@ -37,7 +37,7 @@
 - **Zero runtime dependencies** — pure C (`libc` + `libm`), no Python, no PyTorch, no ONNX Runtime.
 - **Any CPU architecture** — native ARM64 NEON (`<arm_neon.h>`), WebAssembly SIMD (`<wasm_simd128.h>`), and portable 128-bit vector C (`c/doosha_simd.h`) that auto-vectorizes to SSE/AVX/RVV/scalar.
 - **Streaming & low latency** — 80 ms frame streaming (audio starts playing after the first ~1–2 frames, before the sentence finishes generating).
-- **Single-file weights** — `model.bin` (~79 MB, mixed fp16/fp32) + `tokens.txt` (98 KB).
+- **Single-file swappable weights (`<100 MB`)** — `model.bin` (~79 MB, mixed fp16/fp32) + `tokens.txt` (98 KB). Ships English with one default voice (`p307`) today; swap in custom `.voice` files or newer model binaries anytime.
 
 ## Real-World Speed (Measured on an Android ARM64 Phone)
 

@@ -23,7 +23,7 @@ import argparse, json, math, os, threading, time
 import numpy as np
 import torch
 import subprocess, sys
-from decoder48 import FRAME, Decoder48, Discriminators, Mel, amp_dtype, buzz_loss, d_loss, g_adv_loss, flutter_loss, harm_loss, lowband_loss, mrstft_loss, phase_loss, phase_step_loss, pump_loss
+from decoder48 import FRAME, Decoder48, Discriminators, Mel, amp_dtype, buzz_loss, d_loss, g_adv_loss, flutter_loss, harm_loss, hiss_cap_loss, lowband_loss, mrstft_loss, phase_loss, phase_step_loss, presence_loss, pump_loss
 
 
 class Clips:
@@ -82,6 +82,8 @@ def main():
     ap.add_argument("--pump", type=float, default=0, help="weight of the 80 ms block level ripple loss")
     ap.add_argument("--buzz", type=float, default=0, help="weight of the 10 ms hop level ripple loss")
     ap.add_argument("--harm", type=float, default=0, help="weight of the 1-6 kHz harmonic clarity loss (metallic)")
+    ap.add_argument("--presence", type=float, default=0, help="weight of the 2-5 kHz presence & band-level loss")
+    ap.add_argument("--hiss-cap", type=float, default=0, help="weight of the >10 kHz one-sided spectral-envelope hiss cap")
     ap.add_argument("--val", help="held-out list (id<TAB>category) scored on every saved stepN.pt")
     ap.add_argument("--warm-train", default="ctx,up", help="modules trained during --warmup-steps")
     ap.add_argument("--mix", help="comma-separated batch share per --data dir")
@@ -168,7 +170,8 @@ def main():
                 lsc, lpw = lowband_loss(y, t)
                 terms.update(lb_sc=ws * lsc, lb_pow=wp * lpw); parts.update(lb_sc=lsc, lb_pow=lpw)
             for k, w, f in (("flut", a.flutter, flutter_loss), ("pstep", a.phase_step, phase_step_loss),
-                            ("pump", a.pump, pump_loss), ("harm", a.harm, harm_loss), ("buzz", a.buzz, buzz_loss)):
+                            ("pump", a.pump, pump_loss), ("harm", a.harm, harm_loss), ("buzz", a.buzz, buzz_loss),
+                            ("pres", a.presence, presence_loss), ("hcap", a.hiss_cap, hiss_cap_loss)):
                 if w:
                     v = f(y, t); terms[k] = w * v; parts[k] = v
             loss = sum(terms.values())
