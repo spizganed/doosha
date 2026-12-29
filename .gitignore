@@ -10,3 +10,5 @@ CLAUDE.md
 /android/local.properties
 /android/app/src/main/assets/model.bin
 /android/app/src/main/jniLibs/
+/.config/
+/.npmrc
