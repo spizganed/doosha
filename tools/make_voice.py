@@ -16,6 +16,7 @@ from pocket_tts.models.tts_model import TTSModel
 
 MAGIC = 0x34485344  # "DSH4"
 VMAGIC = 0x31305644  # "DV01" standalone .voice file
+PMAGIC = 0x32305644  # "DV02" multi-mood .voice pack
 KV_INDEX = 111 + 106 + 1  # 111 FlowLM + 106 Decoder48 + 1 token_embed -> kv is tensor #218
 
 
@@ -30,7 +31,7 @@ def kv_of(state) -> np.ndarray:
     return np.stack(out, axis=0)
 
 
-def load_and_join(paths, gap_sec: float = 0.15, clean: bool = True) -> np.ndarray:
+def load_and_join(paths, gap_sec: float = 0.15, clean: bool = True, spectral_gate: bool = True) -> np.ndarray:
     meter = pyln.Meter(48000)
     rng = np.random.default_rng(0)
     sos_hp = butter(4, 75, "hp", fs=48000, output="sos")
@@ -45,12 +46,13 @@ def load_and_join(paths, gap_sec: float = 0.15, clean: bool = True) -> np.ndarra
         if clean:
             # 1. 75 Hz high-pass kills hum/rumble while keeping baritone F0
             x = sosfiltfilt(sos_hp, x)
-            # 2. Gentle spectral noise gate (subtracts quietest 15% frame floor)
-            _, _, Z = stft(x, fs=48000, nperseg=1024, noverlap=768)
-            mag = np.abs(Z)
-            noise = np.percentile(mag, 15, axis=1, keepdims=True)
-            gain = np.clip((mag - 1.3 * noise) / (mag + 1e-9), 0.12, 1.0)
-            _, x = istft(Z * gain, fs=48000, nperseg=1024, noverlap=768)
+            if spectral_gate:
+                # 2. Gentle spectral noise gate (subtracts quietest 15% frame floor)
+                _, _, Z = stft(x, fs=48000, nperseg=1024, noverlap=768)
+                mag = np.abs(Z)
+                noise = np.percentile(mag, 15, axis=1, keepdims=True)
+                gain = np.clip((mag - 1.3 * noise) / (mag + 1e-9), 0.12, 1.0)
+                _, x = istft(Z * gain, fs=48000, nperseg=1024, noverlap=768)
         x = x * 10 ** ((-23.0 - meter.integrated_loudness(x)) / 20.0)
         if clean:
             # 3. Suppress unvoiced inhale/breath-only pauses (low RMS + high-freq dominance)
@@ -91,20 +93,48 @@ def load_and_join(paths, gap_sec: float = 0.15, clean: bool = True) -> np.ndarra
     return np.concatenate(parts)
 
 
+def pack_voices(specs, out_path):
+    """Pack multiple DV01 .voice files into a single DV02 multi-mood .voice file."""
+    entries = []
+    for spec in specs:
+        if "=" in spec:
+            name, path = spec.split("=", 1)
+        else:
+            path = spec
+            name = os.path.splitext(os.path.basename(path))[0]
+        raw = open(path, "rb").read()
+        assert len(raw) >= 12 and struct.unpack_from("<i", raw, 0)[0] == VMAGIC, f"{path} is not a DV01 .voice"
+        entries.append((name.encode("utf-8"), raw))
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "wb") as f:
+        f.write(struct.pack("<II", PMAGIC, len(entries)))
+        for nb, raw in entries:
+            f.write(struct.pack("<H", len(nb)) + nb + struct.pack("<I", len(raw)) + raw)
+    names = ", ".join(n.decode("utf-8") for n, _ in entries)
+    print(f"Packed {out_path} ({os.path.getsize(out_path) / 1e6:.2f} MB, {len(entries)} moods: {names})")
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Swap the voice prompt inside a Doosha model.bin or export a standalone .voice file.")
+    ap = argparse.ArgumentParser(description="Swap the voice prompt inside a Doosha model.bin, export a .voice file, or pack moods into a DV02 .voice.")
     ap.add_argument("--base", help="Input model.bin (omit with --voice-only to export a standalone ~2 MB .voice file)")
     ap.add_argument("--out", required=True, help="Output custom model.bin or .voice file")
-    ap.add_argument("--voice", nargs="+", required=True, help="One or more 5-20 s reference audio files")
+    ap.add_argument("--voice", nargs="+", help="One or more 5-20 s reference audio files")
+    ap.add_argument("--pack", nargs="+", help="Pack DV01 .voice files into one DV02 multi-mood .voice (format: name=path.voice or path.voice)")
     ap.add_argument("--voice-only", action="store_true", help="Write a compact standalone .voice (DV01) file instead of a full model.bin")
+    ap.add_argument("--studio", action="store_true", help="Studio-clean mode: 75 Hz high-pass + breath suppression without spectral noise gate")
     ap.add_argument("--no-clean", action="store_true", help="Skip 75 Hz high-pass and spectral noise reduction on reference audio")
     ap.add_argument("--gap", type=float, default=0.15, help="Quiet room-noise gap between clips in seconds")
     args = ap.parse_args()
+    if args.pack:
+        pack_voices(args.pack, args.out)
+        return
+    if not args.voice:
+        ap.error("--voice is required unless --pack is set")
     if not args.voice_only and not args.base:
         ap.error("--base is required unless --voice-only is set")
 
     torch.set_grad_enabled(False)
-    wav48 = load_and_join(args.voice, gap_sec=args.gap, clean=not args.no_clean)
+    wav48 = load_and_join(args.voice, gap_sec=args.gap, clean=not args.no_clean, spectral_gate=not args.studio)
     wav24 = resample_poly(wav48, 1, 2).astype(np.float32)
 
     m = TTSModel.load_model(language="english_18m_2026-10")

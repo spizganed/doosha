@@ -11,6 +11,7 @@ public final class Engine {
     public static native void free(long h);
     public static native void reset(long h);
     public static native boolean setVoice(long h, byte[] data);
+    public static native void setTemp(long h, float temp);
     public static native boolean start(long h, int[] ids, int tail, long seed);
     public static native int next(long h, short[] pcm);
 

@@ -37,6 +37,8 @@ class DooshaPlayer(private val ctx: Context) {
     val speaking = MutableStateFlow(false)
     val status = MutableStateFlow("Loading 48 kHz voice…")
     val activeVoice = MutableStateFlow("Doosha")
+    val temperature = MutableStateFlow(0.50f)
+    val savedVoices = MutableStateFlow<List<String>>(emptyList())
     val level = MutableStateFlow(0f)
     val bars = MutableStateFlow(List(BARS) { 0.08f })
     val progress = MutableStateFlow(0 to 0)
@@ -54,10 +56,59 @@ class DooshaPlayer(private val ctx: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
     private val job = AtomicInteger(0)
+    private val voicesDir = File(ctx.filesDir, "voices").apply { mkdirs() }
     @Volatile private var engine: Engine? = null
+    @Volatile private var activeVoiceBase: String? = null
 
     init {
+        seedBundledVoices()
+        refreshSavedVoices()
         exec.execute { loadEngine("Doosha") }
+    }
+
+    private fun unpackPack(bytes: ByteArray): List<Pair<String, ByteArray>>? {
+        if (bytes.size < 8) return null
+        val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        if (bb.int != 0x32305644) return null // "DV02"
+        val count = bb.int
+        if (count <= 0 || count > 64) return null
+        val out = ArrayList<Pair<String, ByteArray>>(count)
+        repeat(count) {
+            if (bb.remaining() < 2) return null
+            val nlen = bb.short.toInt() and 0xFFFF
+            if (nlen == 0 || bb.remaining() < nlen + 4) return null
+            val nb = ByteArray(nlen); bb.get(nb)
+            val dlen = bb.int
+            if (dlen < 12 || bb.remaining() < dlen) return null
+            val db = ByteArray(dlen); bb.get(db)
+            val base = String(nb, Charsets.UTF_8).replace(Regex("[^A-Za-z0-9._-]"), "_")
+            out.add(base to db)
+        }
+        return out
+    }
+
+    private fun seedBundledVoices() {
+        val list = runCatching { ctx.assets.list("voices") }.getOrNull() ?: return
+        for (name in list) {
+            if (!name.endsWith(".voice")) continue
+            val bytes = runCatching { ctx.assets.open("voices/$name").use { it.readBytes() } }.getOrNull() ?: continue
+            val packed = unpackPack(bytes)
+            if (packed != null) {
+                for ((base, payload) in packed) {
+                    runCatching { File(voicesDir, "$base.voice").writeBytes(payload) }
+                }
+            } else {
+                val dst = File(voicesDir, name)
+                runCatching { dst.writeBytes(bytes) }
+            }
+        }
+    }
+
+    private fun refreshSavedVoices() {
+        savedVoices.value = voicesDir.listFiles { f -> f.extension == "voice" }
+            ?.map { it.nameWithoutExtension }
+            ?.sorted()
+            ?: emptyList()
     }
 
     private fun loadEngine(voiceLabel: String) {
@@ -65,7 +116,10 @@ class DooshaPlayer(private val ctx: Context) {
         try {
             engine?.let { Engine.free(it.handle); engine = null }
             val unitsId = ctx.resources.getIdentifier("units", "raw", ctx.packageName)
-            engine = Engine(ctx.assets, ctx.resources.openRawResource(unitsId))
+            val eng = Engine(ctx.assets, ctx.resources.openRawResource(unitsId))
+            Engine.setTemp(eng.handle, temperature.value)
+            engine = eng
+            activeVoiceBase = null
             activeVoice.value = voiceLabel
             ready.value = true
             status.value = "Ready · 48 kHz · loaded in ${SystemClock.elapsedRealtime() - t0} ms"
@@ -75,13 +129,40 @@ class DooshaPlayer(private val ctx: Context) {
         }
     }
 
+    fun setTemperature(t: Float) {
+        val clamped = t.coerceIn(0.20f, 0.90f)
+        temperature.value = clamped
+        exec.execute { engine?.let { Engine.setTemp(it.handle, clamped) } }
+    }
+
     fun importVoice(bytes: ByteArray, name: String) {
         stop()
         exec.execute {
             val eng = engine ?: return@execute
+            val packed = unpackPack(bytes)
+            if (packed != null) {
+                var firstBase: String? = null
+                var firstBytes: ByteArray? = null
+                for ((base, payload) in packed) {
+                    runCatching { File(voicesDir, "$base.voice").writeBytes(payload) }
+                    if (firstBase == null) { firstBase = base; firstBytes = payload }
+                }
+                refreshSavedVoices()
+                if (firstBase != null && firstBytes != null && Engine.setVoice(eng.handle, firstBytes)) {
+                    activeVoiceBase = firstBase
+                    activeVoice.value = formatVoiceLabel(firstBase)
+                    status.value = "Imported ${packed.size} moods (${packed.joinToString(", ") { it.first }})"
+                } else {
+                    status.value = "Invalid voice pack ($name)"
+                }
+                return@execute
+            }
             if (Engine.setVoice(eng.handle, bytes)) {
-                val label = name.removeSuffix(".voice").replace('_', ' ')
-                    .replaceFirstChar { it.uppercase(Locale.ROOT) }
+                val base = name.removeSuffix(".voice").replace(Regex("[^A-Za-z0-9._-]"), "_")
+                runCatching { File(voicesDir, "$base.voice").writeBytes(bytes) }
+                refreshSavedVoices()
+                activeVoiceBase = base
+                val label = formatVoiceLabel(base)
                 activeVoice.value = label
                 status.value = "Switched voice → $label"
             } else {
@@ -89,6 +170,30 @@ class DooshaPlayer(private val ctx: Context) {
             }
         }
     }
+
+    fun selectSavedVoice(base: String) {
+        stop()
+        exec.execute {
+            val eng = engine ?: return@execute
+            val f = File(voicesDir, "$base.voice")
+            val bytes = runCatching { f.readBytes() }.getOrNull() ?: return@execute
+            if (Engine.setVoice(eng.handle, bytes)) {
+                activeVoiceBase = base
+                val label = formatVoiceLabel(base)
+                activeVoice.value = label
+                status.value = "Switched voice → $label"
+            }
+        }
+    }
+
+    fun deleteSavedVoice(base: String) {
+        runCatching { File(voicesDir, "$base.voice").delete() }
+        refreshSavedVoices()
+        if (activeVoice.value == formatVoiceLabel(base)) resetVoice()
+    }
+
+    private fun formatVoiceLabel(base: String): String =
+        base.replace('_', ' ').replaceFirstChar { it.uppercase(Locale.ROOT) }
 
     fun resetVoice() {
         stop()
@@ -118,9 +223,46 @@ class DooshaPlayer(private val ctx: Context) {
         }
     }
 
+    private data class Cue(val voiceBase: String?, val temp: Float?, val text: String)
+
+    private fun resolveVoiceBase(tag: String): String? {
+        val q = tag.trim().lowercase(Locale.ROOT)
+        if (q.isEmpty()) return null
+        val list = savedVoices.value
+        list.firstOrNull { it.lowercase(Locale.ROOT) == q }?.let { return it }
+        return list.filter { it.lowercase(Locale.ROOT).contains(q) }.minByOrNull { it.length }
+    }
+
+    private fun parseCues(text: String): List<Cue> {
+        val rx = Regex("""\[([A-Za-z0-9_.-]+)(?::([0-9]*\.?[0-9]+))?]""")
+        val out = ArrayList<Cue>()
+        var curVoice: String? = null
+        var curTemp: Float? = null
+        var last = 0
+        for (m in rx.findAll(text)) {
+            val tag = m.groupValues[1]
+            val tVal = m.groupValues[2].toFloatOrNull()?.coerceIn(0.20f, 0.90f)
+            val base = resolveVoiceBase(tag)
+            val isTempOnly = tag.equals("temp", ignoreCase = true) && tVal != null
+            if (base == null && !isTempOnly) continue
+            val chunk = text.substring(last, m.range.first).trim()
+            if (chunk.isNotEmpty()) out.add(Cue(curVoice, curTemp, chunk))
+            if (base != null) curVoice = base
+            if (tVal != null) curTemp = tVal
+            last = m.range.last + 1
+        }
+        val tail = text.substring(last).trim()
+        if (tail.isNotEmpty()) out.add(Cue(curVoice, curTemp, tail))
+        return out
+    }
+
     private fun run(text: String, me: Int, t0: Long, wav: File?, onWavDone: ((File) -> Unit)?) {
         val eng = engine ?: run { status.value = "Voice model not loaded."; return }
-        val parts = try { eng.sentences(text) } catch (e: Throwable) {
+        val parts = try {
+            parseCues(text).flatMap { cue ->
+                eng.sentences(cue.text).map { s -> Cue(cue.voiceBase, cue.temp, s) }
+            }
+        } catch (e: Throwable) {
             status.value = "Text rules error: ${e.message}"; return
         }
         if (parts.isEmpty()) { status.value = "Nothing to speak."; return }
@@ -157,10 +299,14 @@ class DooshaPlayer(private val ctx: Context) {
 
         val pcm = ShortArray(FRAME)
         val gap = ShortArray(3 * FRAME)
+        val moodGap = ShortArray(4 * FRAME)
         val ms = ArrayList<Float>()
         var samples = 0L
         var firstMs = 0f
         var error: String? = null
+        var switchedVoice = false
+        var appliedBase: String? = activeVoiceBase
+        var appliedTemp: Float = temperature.value
         val save = if (wav != null) ByteArrayOutputStream() else null
 
         try {
@@ -168,17 +314,33 @@ class DooshaPlayer(private val ctx: Context) {
             Engine.reset(eng.handle)
             for (i in parts.indices) {
                 if (me != job.get() || error != null) break
+                val cue = parts[i]
+                var moodChanged = false
+                if (cue.voiceBase != null && cue.voiceBase != appliedBase) {
+                    val bytes = runCatching { File(voicesDir, "${cue.voiceBase}.voice").readBytes() }.getOrNull()
+                    if (bytes != null && Engine.setVoice(eng.handle, bytes)) {
+                        appliedBase = cue.voiceBase
+                        switchedVoice = true
+                        moodChanged = true
+                    }
+                }
+                val wantTemp = cue.temp ?: temperature.value
+                if (wantTemp != appliedTemp) {
+                    Engine.setTemp(eng.handle, wantTemp)
+                    appliedTemp = wantTemp
+                }
                 progress.value = (i + 1) to parts.size
                 status.value = if (wav != null) "Rendering WAV (${i + 1}/${parts.size})…"
                 else if (parts.size > 1) "Speaking sentence ${i + 1} of ${parts.size}…"
                 else "Speaking…"
 
                 if (i > 0) {
-                    if (wav == null && out.write(gap, 0, gap.size) < 0) { error = "audio output failed"; break }
-                    samples += gap.size
-                    save?.write(ByteArray(2 * gap.size))
+                    val g = if (moodChanged) moodGap else gap
+                    if (wav == null && out.write(g, 0, g.size) < 0) { error = "audio output failed"; break }
+                    samples += g.size
+                    save?.write(ByteArray(2 * g.size))
                 }
-                val s = parts[i]
+                val s = cue.text
                 val ids = eng.encode(s)
                 if (ids.isEmpty()) continue
                 val tail = if (s.split(' ').size <= 4) 3 else 2
@@ -228,6 +390,15 @@ class DooshaPlayer(private val ctx: Context) {
             if (wav == null) {
                 runCatching { am.abandonAudioFocusRequest(focus) }
                 runCatching { ctx.unregisterReceiver(noisy) }
+            }
+            if (appliedTemp != temperature.value) Engine.setTemp(eng.handle, temperature.value)
+            if (switchedVoice) {
+                val orig = activeVoiceBase
+                if (orig != null) {
+                    runCatching { File(voicesDir, "$orig.voice").readBytes() }.getOrNull()?.let {
+                        Engine.setVoice(eng.handle, it)
+                    }
+                }
             }
             hint?.close()
             if (me == job.get()) {

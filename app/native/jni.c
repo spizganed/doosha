@@ -15,7 +15,7 @@ static float half(const void*p,int k){return((const h16*)p)[k];}
 #define NDEC 106
 #define NT (NVOICE+NDEC+4)
 #define LAG 256 // actual iSTFT zero-pad; keeps the full first consonant attack
-typedef struct{VM*v;DM*d;float*emb,mean[32],std[32],z[32];int vocab,T0,n,left,max,tail;uint64_t rng;}Eng;
+typedef struct{VM*v;DM*d;float*emb,mean[32],std[32],z[32],temp;int vocab,T0,n,left,max,tail;uint64_t rng;}Eng;
 static float unif(Eng*e){e->rng^=e->rng>>12;e->rng^=e->rng<<25;e->rng^=e->rng>>27;return((e->rng*2685821657736338717ull>>40)+1)/16777217.f;}
 static int bad(const float*x,int n){for(int i=0;i<n;i++){uint32_t u;memcpy(&u,x+i,4);if((u>>23&255)==255)return 1;}return 0;} // NaN or Inf; isfinite() is gone under -ffast-math
 static void drop(Eng*e){if(e->v)vm_free(e->v);if(e->d)dm_free(e->d);free(e->emb);free(e);}
@@ -29,10 +29,11 @@ static Eng*build(const char*p,const char*end){
   for(int i=0;i<NVOICE+NDEC&&ok;i++){int q=i-NVOICE,w=i<64?VL[i%8]:i<75?VT[i-64]:i<107?FB[(i-75)%8]:i<111?FL[i-107]:q<10?DH[q]:q<100?DB[(q-10)%9]:DL[q-100];ok=cnt[i]==w;}
   int*c=cnt+NVOICE+NDEC;float**x=t+NVOICE+NDEC;
   if(ok&&p==end&&c[2]==32&&c[3]==32&&c[0]%D==0&&c[1]%(NL*2*H*HD)==0&&(e=calloc(1,sizeof*e))){
-    e->vocab=c[0]/D;e->T0=c[1]/(NL*2*H*HD);e->v=vm_new((const float**)t,1,1,99,-1,CAP);e->d=dm_new((const float**)t+NVOICE,2,0,0);e->rng=1;
+    e->vocab=c[0]/D;e->T0=c[1]/(NL*2*H*HD);e->v=vm_new((const float**)t,1,1,99,-1,CAP);e->d=dm_new((const float**)t+NVOICE,2,0,0);e->temp=0.5f;e->rng=1;
     if(e->v&&e->d&&!vm_state(e->v,x[1],e->T0)){e->emb=x[0];x[0]=0;memcpy(e->mean,x[2],128);memcpy(e->std,x[3],128);}else{drop(e);e=0;}}
   for(int i=0;i<NT;i++)free(t[i]);return e;}
 static void reset(Eng*e){e->v->T=e->T0;}
+static void set_temp(Eng*e,float t){if(e)e->temp=t<0.05f?0.05f:t>1.5f?1.5f:t;}
 static int set_voice(Eng*e,const char*p,size_t len){
   if(!e||len<12||*(const int*)p!=VMAGIC)return 0;
   int ty=((const int*)p)[1],n=((const int*)p)[2],stride=NL*2*H*HD;
@@ -49,7 +50,7 @@ static int start(Eng*e,const int*ids,int n,int tail,uint64_t seed){ // reset to 
   dm_reset(e->d);e->n=0;e->left=-1;e->tail=tail;e->max=(int)((n/3.f+2)*12.5f);e->rng=seed?seed:1;return 1;}
 // One 80 ms frame. Returns samples written to pcm (0 = sentence done, -1 = broken numbers, stop).
 static int next(Eng*e,int16_t*pcm){float nz[32],in[32],o[8*HP];
-  for(int i=0;i<32;i+=2){float r=sqrtf(-2*logf(unif(e))*.5f),a=6.2831853f*unif(e);nz[i]=r*cosf(a);nz[i+1]=r*sinf(a);} // temperature 0.5
+  for(int i=0;i<32;i+=2){float r=sqrtf(-2*logf(unif(e))*e->temp),a=6.2831853f*unif(e);nz[i]=r*cosf(a);nz[i+1]=r*sinf(a);}
   float s=vm_step(e->v,0,e->n?e->z:0,nz,e->z);if(s>=1e9f)return 0;if(bad(e->z,32))return -1;
   if(e->left<0&&e->n>=6&&s>-1)e->left=e->tail;if(e->left>=0&&e->left--==0)return 0;if(e->n>=e->max)return 0;
   int last=(e->left==0||e->n+1>=e->max);
@@ -65,6 +66,7 @@ F(jlong,load)(JNIEnv*J,jclass c,jint fd,jlong off,jlong len){unsigned long h=get
 F(void,free)(JNIEnv*J,jclass c,jlong h){if(h)drop((Eng*)h);}
 F(void,reset)(JNIEnv*J,jclass c,jlong h){if(h)reset((Eng*)h);}
 F(jboolean,setVoice)(JNIEnv*J,jclass c,jlong h,jbyteArray data){if(!h||!data)return 0;jsize n=(*J)->GetArrayLength(J,data);jbyte*p=(*J)->GetByteArrayElements(J,data,0);int ok=p&&set_voice((Eng*)h,(const char*)p,(size_t)n);if(p)(*J)->ReleaseByteArrayElements(J,data,p,JNI_ABORT);return ok!=0;}
+F(void,setTemp)(JNIEnv*J,jclass c,jlong h,jfloat t){if(h)set_temp((Eng*)h,t);}
 F(jboolean,start)(JNIEnv*J,jclass c,jlong h,jintArray ids,jint tail,jlong seed){int n=(*J)->GetArrayLength(J,ids),b[1536];if(n>1536)return 0;(*J)->GetIntArrayRegion(J,ids,0,n,b);return start((Eng*)h,b,n,tail,seed);}
 F(jint,next)(JNIEnv*J,jclass c,jlong h,jshortArray out){int16_t p[8*HP];if((*J)->GetArrayLength(J,out)<8*HP)return -1;int n=next((Eng*)h,p);if(n>0)(*J)->SetShortArrayRegion(J,out,0,n,p);return n;}
 #endif

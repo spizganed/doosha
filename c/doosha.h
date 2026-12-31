@@ -25,6 +25,9 @@ Doosha *doosha_open_mem(const void *model_buf, size_t model_len, const char *tok
 int doosha_set_voice(Doosha *d, const char *voice_path);
 int doosha_set_voice_mem(Doosha *d, const void *buf, size_t len);
 
+/* Set FlowLM sampling temperature (default 0.50; clamped to [0.05, 1.50]). */
+void doosha_set_temp(Doosha *d, float temp);
+
 /* Reset cross-sentence KV context back to the voice prompt. */
 void doosha_reset(Doosha *d);
 

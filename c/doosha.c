@@ -225,6 +225,10 @@ void doosha_reset(Doosha *d) {
     if (d && d->eng) reset(d->eng);
 }
 
+void doosha_set_temp(Doosha *d, float temp) {
+    if (d && d->eng) set_temp(d->eng, temp);
+}
+
 int doosha_set_voice_mem(Doosha *d, const void *buf, size_t len) {
     return (d && d->eng && buf) ? set_voice(d->eng, (const char *)buf, len) : 0;
 }

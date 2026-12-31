@@ -3,6 +3,7 @@ package com.spizganed.doosha
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -173,6 +174,8 @@ private fun DooshaScreen(
     val speaking by player.speaking.collectAsState()
     val status by player.status.collectAsState()
     val activeVoice by player.activeVoice.collectAsState()
+    val temperature by player.temperature.collectAsState()
+    val savedVoices by player.savedVoices.collectAsState()
     val level by player.level.collectAsState()
     val bars by player.bars.collectAsState()
     val progress by player.progress.collectAsState()
@@ -196,7 +199,10 @@ private fun DooshaScreen(
         if (uri != null) {
             val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes != null) {
-                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "custom.voice"
+                val displayName = ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+                val name = displayName ?: uri.lastPathSegment?.substringAfterLast('/') ?: "custom.voice"
                 player.importVoice(bytes, name)
             }
         }
@@ -283,7 +289,9 @@ private fun DooshaScreen(
                                 .background(if (speaking) Pink else if (ready) Color(0xFF4ADE80) else Muted)
                         )
                         Text(
-                            "48 kHz · $activeVoice",
+                            if (kotlin.math.abs(temperature - 0.50f) > 0.01f)
+                                String.format(java.util.Locale.ROOT, "48 kHz · %s · T %.2f", activeVoice, temperature)
+                            else "48 kHz · $activeVoice",
                             color = Pink,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
@@ -633,7 +641,7 @@ private fun DooshaScreen(
         }
     }
 
-    // Voice Switcher Bottom Sheet
+    // Voice Switcher & Temperature Bottom Sheet
     if (showVoices) {
         ModalBottomSheet(
             onDismissRequest = { showVoices = false },
@@ -641,15 +649,48 @@ private fun DooshaScreen(
             contentColor = Fg,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Voice Prompt", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Fg)
+                Text("Voice & Expressiveness", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Fg)
+
+                // Temperature slider
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(PillBg)
+                        .border(1.dp, BorderCol, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    val tempDesc = when {
+                        temperature < 0.42f -> "Calm / steady"
+                        temperature > 0.58f -> "Expressive / lively"
+                        else -> "Balanced"
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Temperature · $tempDesc", color = Fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(String.format(java.util.Locale.ROOT, "%.2f", temperature), color = Pink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                    Slider(
+                        value = temperature,
+                        onValueChange = { player.setTemperature(it) },
+                        valueRange = 0.20f..0.90f,
+                        steps = 13,
+                        colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Pink, inactiveTrackColor = BorderCol),
+                    )
+                }
+
                 Text(
-                    "Active: $activeVoice · Swap any .voice file (from tools/make_voice.py --voice-only) in <10 ms with zero reload.",
+                    "Active: $activeVoice · Tap a saved mood or switch mid-prompt with [soft], [chill], [playful] or [playful:0.7].",
                     color = Muted,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                 )
+
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -669,6 +710,34 @@ private fun DooshaScreen(
                     if (activeVoice == "Doosha") Icon(Icons.Rounded.Check, null, tint = Pink)
                 }
 
+                savedVoices.forEach { base ->
+                    val label = base.replace('_', ' ').replaceFirstChar { it.uppercase(java.util.Locale.ROOT) }
+                    val selected = activeVoice == label
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(PillBg)
+                            .border(1.dp, if (selected) Pink else BorderCol, RoundedCornerShape(14.dp))
+                            .clickable { showVoices = false; player.selectSavedVoice(base) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Rounded.GraphicEq, null, tint = if (selected) Pink else Violet)
+                        Text(label, color = Fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (selected) Icon(Icons.Rounded.Check, null, tint = Pink, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Rounded.Close,
+                            "Remove",
+                            tint = Muted,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable { player.deleteSavedVoice(base) },
+                        )
+                    }
+                }
+
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -683,7 +752,7 @@ private fun DooshaScreen(
                     Icon(Icons.Rounded.FileOpen, null, tint = Pink)
                     Column {
                         Text("Import custom .voice file…", color = Pink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Load a 2 MB DV01 voice prompt from your phone", color = Muted, fontSize = 12.sp)
+                        Text("Saved locally for 1-tap mood switching", color = Muted, fontSize = 12.sp)
                     }
                 }
             }
